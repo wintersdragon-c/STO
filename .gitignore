@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+vendor/
+models/
+data/
+cache/
+outputs/
+tune/
+.DS_Store
+*.log
+*.pt
+*.pth
+*.safetensors
+*.npz
