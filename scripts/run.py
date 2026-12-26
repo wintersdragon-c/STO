@@ -23,7 +23,7 @@ def command(job, output):
 
 def main():
     jobs = json.loads((ROOT / 'configs/experiments.json').read_text())['experiments']
-    parser = argparse.ArgumentParser(description='Preview or run a Table 1 experiment.')
+    parser = argparse.ArgumentParser(description='Preview or run an experiment from Tables 1 and 2.')
     parser.add_argument('--list', action='store_true')
     parser.add_argument('--job', choices=[job['id'] for job in jobs])
     parser.add_argument('--output', type=Path)

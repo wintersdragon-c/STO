@@ -1,0 +1,77 @@
+{
+  "model_dtype": "bfloat16",
+  "seed": 0,
+  "num_edits": 2000,
+  "bs": 2000,
+  "num_z_samples": 2000,
+  "cov_mode": "default",
+  "z_method": "firstforward",
+  "topk": true,
+  "neighborhood_logits": false,
+  "llms": {
+    "name": "Qwen/Qwen2.5-7B-Instruct",
+    "fact_token": "subject_last",
+    "clamp_norm_factor": 4,
+    "v_num_grad_steps": 35,
+    "v_lr": 0.5,
+    "v_loss_layer": 27,
+    "v_weight_decay": 0.001,
+    "kl_factor": 0.0625,
+    "layers": [
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "mom2_update_weight": [
+      15000.0,
+      15000.0,
+      15000.0,
+      15000.0,
+      15000.0
+    ],
+    "layer_selection": "all",
+    "emb_module": "model.embed_tokens",
+    "rewrite_module_tmp": "model.layers.{}.mlp.down_proj",
+    "layer_module_tmp": "model.layers.{}",
+    "mlp_module_tmp": "model.layers.{}.mlp",
+    "attn_module_tmp": "model.layers.{}.self_attn",
+    "ln_f_module": "model.norm",
+    "lm_head_module": "lm_head",
+    "mom2_dataset": "wikipedia",
+    "mom2_n_samples": 100000,
+    "mom2_dtype": "float32",
+    "mom2_adjustment": true,
+    "mom2_maxseqlen": 4096
+  },
+  "editors": {
+    "AlphaEdit": {
+      "algs": {
+        "name": "alphaedit",
+        "nullspace_threshold": 0.02,
+        "L2": 10,
+        "add_old_keys": true
+      },
+      "uses_mom2_update_weight": false
+    },
+    "PRUNE": {
+      "algs": {
+        "name": "prune",
+        "add_old_keys": true,
+        "L2": 0,
+        "reduce_type": "log"
+      },
+      "uses_mom2_update_weight": true
+    },
+    "RECT": {
+      "algs": {
+        "name": "rect",
+        "add_old_keys": true,
+        "L2": 0,
+        "zero_prob": 0.4
+      },
+      "uses_mom2_update_weight": true
+    }
+  }
+}

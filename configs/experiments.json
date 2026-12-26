@@ -1,5 +1,8 @@
 {
-  "table": 1,
+  "tables": [
+    1,
+    2
+  ],
   "selection": "first",
   "joint_batches": 1,
   "datasets": {
@@ -68,11 +71,65 @@
       "evaluation_count": 2000,
       "hparams": "configs/sto/gpt2_zsre.json",
       "entrypoint": "src/run_sto.py"
+    },
+    {
+      "id": "qwen-mcf-memit",
+      "table": 2,
+      "model": "qwen",
+      "model_id": "Qwen/Qwen2.5-7B-Instruct",
+      "dataset": "mcf",
+      "method": "MEMIT",
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/MEMIT/qwen.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": false
+    },
+    {
+      "id": "qwen-mcf-sto",
+      "table": 2,
+      "model": "qwen",
+      "model_id": "Qwen/Qwen2.5-7B-Instruct",
+      "dataset": "mcf",
+      "method": "STO",
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/sto/qwen_mcf.json",
+      "entrypoint": "src/run_sto.py"
+    },
+    {
+      "id": "qwen-zsre-sto",
+      "table": 2,
+      "model": "qwen",
+      "model_id": "Qwen/Qwen2.5-7B-Instruct",
+      "dataset": "zsre",
+      "method": "STO",
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/sto/qwen_zsre.json",
+      "entrypoint": "src/run_sto.py"
     }
   ],
   "fe_baselines": {
-    "hparams": "configs/baselines/FE/gpt2.json",
-    "target_layer": 17,
+    "models": {
+      "gpt2": {
+        "hparams": "configs/baselines/FE/gpt2.json",
+        "target_layer": 17
+      },
+      "qwen": {
+        "hparams": "configs/baselines/FE/qwen.json",
+        "target_layer": 8
+      }
+    },
     "uses_z_method": false,
     "entrypoints": {
       "AlphaEdit": "algs.alphaedit.apply_alphaedit_to_model",
@@ -81,9 +138,19 @@
     }
   },
   "wikipedia": {
-    "STO": "20220301.en",
-    "MEMIT": "20200501.en",
-    "FE": "20220301.en"
+    "gpt2": {
+      "STO": "20220301.en",
+      "MEMIT": "20200501.en",
+      "FE": "20220301.en"
+    },
+    "qwen": {
+      "STO": "20220301.en",
+      "MEMIT": "20220301.en",
+      "FE": "20220301.en",
+      "statistics_model_dtype": "float32",
+      "statistics_dtype": "float32",
+      "max_sequence_length": 4096
+    }
   },
   "target_loss_threshold": 0.05
 }

@@ -19,7 +19,7 @@ ROOT = Path(os.environ.get('STO_ROOT', str(Path(__file__).resolve().parents[2]))
 HOST = Path(os.environ.get('STO_ALPHAEDIT_ROOT', str(ROOT / 'vendor/AlphaEdit'))).resolve()
 FE = Path(os.environ.get('STO_FE_ROOT', str(ROOT / 'vendor/FE'))).resolve()
 SOURCE = Path(__file__).resolve().parent
-MODELS = {'gpt2': 'gpt2-xl'}
+MODELS = {'gpt2': 'gpt2-xl', 'qwen': 'Qwen/Qwen2.5-7B-Instruct'}
 DATA = {'mcf': 'multi_counterfact_20877', 'zsre': 'zsre_mend_eval_19086'}
 
 
@@ -69,6 +69,14 @@ def main():
     from memit.memit_hparams import MEMITHyperParams
     from memit.memit_main import apply_memit_to_model
     hparams = MEMITHyperParams.from_json(path)
+    if args.model == 'qwen':
+        from util.globals import STATS_DIR
+        directory = STATS_DIR / identity.split('/')[-1] / 'wikipedia_stats'
+        for layer in hparams.layers:
+            module = hparams.rewrite_module_tmp.format(layer)
+            stats = directory / f'{module}_{hparams.mom2_dtype}_mom2_{hparams.mom2_n_samples}.npz'
+            if not stats.is_file():
+                raise FileNotFoundError(f'Missing {stats}. Run src/baselines/qwen_stats.py {layer} first.')
     from util import nethook
     from fe_metrics import collect_reference, evaluate_edited
     data_path = Path(os.environ.get('STO_DATA_ROOT', str(ROOT / 'data'))) / f'{DATA[args.dataset]}.json'

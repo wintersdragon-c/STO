@@ -22,6 +22,7 @@ SHARED_DATA = Path(os.environ.get('STO_DATA_ROOT', str(ROOT / 'data'))).resolve(
 MODEL_ROOT = Path(os.environ.get('STO_MODEL_ROOT', str(ROOT / 'models'))).resolve()
 MODELS = {
     'gpt2': ('gpt2-xl', 'gpt2-xl'),
+    'qwen': ('Qwen/Qwen2.5-7B-Instruct', 'qwen2.5-7b'),
 }
 DATA = {'mcf': 'multi_counterfact_20877', 'zsre': 'zsre_mend_eval_19086'}
 FE_ROOT = None
