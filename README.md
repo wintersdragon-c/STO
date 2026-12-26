@@ -1,10 +1,11 @@
 # Sparse Target Optimization (STO)
 
-## Tables 1 and 2
+## Tables 1 and 2, Figures 2 and 5
 
 - [`configs/experiments.json`](configs/experiments.json) lists the MCF and zsRE runs and sets the model precision to BF16 for GPT2-XL and Qwen2.5-7B-Instruct.
+- [`configs/scaling.json`](configs/scaling.json) covers Figure 2 (zsRE, Table 1 settings) and Figure 5 (MCF, STO with early stopping). [`plot_scaling.py`](scripts/plot_scaling.py) reads `outputs/<job-id>/eight-metrics.json` for each run.
 - [`configs/sto/`](configs/sto/) holds the solver settings. [`configs/baselines/`](configs/baselines/) holds the [MEMIT](configs/baselines/MEMIT/) and [FE](configs/baselines/FE/) hyperparameters.
-- [`scripts/`](scripts/) prepares dependencies and data. [`run.py`](scripts/run.py) launches STO and MEMIT.
+- [`scripts/`](scripts/) prepares dependencies and data. [`run.py`](scripts/run.py) lists job IDs (`--list`), launches STO and MEMIT, and prints the FE configuration for AlphaEdit.
 - [`src/`](src/) contains STO, the MEMIT runner, [Qwen covariance collection](src/baselines/qwen_stats.py) and FE evaluation.
 
 ## Baseline sources

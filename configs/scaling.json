@@ -1,0 +1,39 @@
+{
+  "model": "gpt2",
+  "model_id": "gpt2-xl",
+  "dtype": "bfloat16",
+  "seed": 0,
+  "selection": "first",
+  "joint_batches": 1,
+  "edit_counts": [2000, 4000, 6000, 8000, 10000],
+  "figures": {
+    "2": {
+      "dataset": "zsre",
+      "sto_hparams": "configs/sto/gpt2_zsre.json"
+    },
+    "5": {
+      "dataset": "mcf",
+      "sto_hparams": "configs/sto/gpt2_mcf_early_stop.json"
+    }
+  },
+  "methods": {
+    "MEMIT": {
+      "entrypoint": "src/baselines/run.py",
+      "hparams": "configs/baselines/MEMIT/gpt2.json",
+      "require_all_layer_updates": true
+    },
+    "AlphaEdit": {
+      "entrypoint": "algs.alphaedit.apply_alphaedit_to_model",
+      "hparams": "configs/baselines/FE/gpt2.json",
+      "overrides": {
+        "gpu": 0,
+        "cache_filename_suffix": "",
+        "negetive_prompt_test": false
+      },
+      "size_fields": ["num_edits", "bs", "num_z_samples"]
+    },
+    "STO": {
+      "entrypoint": "src/run_sto.py"
+    }
+  }
+}

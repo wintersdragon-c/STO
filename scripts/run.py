@@ -9,6 +9,33 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def scaling_jobs():
+    config = json.loads((ROOT / 'configs/scaling.json').read_text())
+    for figure, panel in config['figures'].items():
+        for method, settings in config['methods'].items():
+            for n in config['edit_counts']:
+                yield {
+                    'id': f'figure{figure}-{method.lower()}-{n}',
+                    'model': config['model'], 'model_id': config['model_id'],
+                    'dataset': panel['dataset'], 'method': method,
+                    'dtype': config['dtype'], 'seed': config['seed'],
+                    'num_candidates': n, 'edit_count': n, 'evaluation_count': n,
+                    **settings,
+                    'hparams': panel['sto_hparams'] if method == 'STO' else settings['hparams'],
+                }
+
+
+def alphaedit_config(job, datasets):
+    cfg = json.loads((ROOT / job['hparams']).read_text())
+    cfg['algs'] = cfg.pop('editors')['AlphaEdit']['algs']
+    cfg.update(job['overrides'])
+    cfg['cache_dir'] = str(Path(os.environ.get('STO_FE_CACHE', ROOT / 'cache/fe')).resolve())
+    cfg.update(data=datasets[job['dataset']], model_dtype=job['dtype'], seed=job['seed'])
+    for field in job['size_fields']:
+        cfg[field] = job['edit_count']
+    return cfg
+
+
 def command(job, output):
     args = [sys.executable, str(ROOT / job['entrypoint']), job['model']]
     if job['method'] != 'STO':
@@ -22,8 +49,9 @@ def command(job, output):
 
 
 def main():
-    jobs = json.loads((ROOT / 'configs/experiments.json').read_text())['experiments']
-    parser = argparse.ArgumentParser(description='Preview or run an experiment from Tables 1 and 2.')
+    manifest = json.loads((ROOT / 'configs/experiments.json').read_text())
+    jobs = manifest['experiments'] + list(scaling_jobs())
+    parser = argparse.ArgumentParser(description='Preview configurations or run STO and MEMIT.')
     parser.add_argument('--list', action='store_true')
     parser.add_argument('--job', choices=[job['id'] for job in jobs])
     parser.add_argument('--output', type=Path)
@@ -40,6 +68,12 @@ def main():
         parser.error('--gpu must identify one device')
     job = next(item for item in jobs if item['id'] == args.job)
     output = (args.output or ROOT / 'outputs' / job['id']).resolve()
+    if job['method'] == 'AlphaEdit':
+        if args.execute:
+            parser.error('AlphaEdit uses the upstream FE entry point. Omit --execute to print its configuration.')
+        print(json.dumps({'entrypoint': job['entrypoint'], 'cfg': alphaedit_config(job, manifest['datasets']),
+                          'metrics_path': str(output / 'eight-metrics.json')}, indent=2))
+        return
     cmd = command(job, output)
     print('CUDA_VISIBLE_DEVICES=' + shlex.quote(args.gpu) + ' ' + shlex.join(cmd), flush=True)
     if args.execute:
