@@ -36,13 +36,18 @@ def alphaedit_config(job, datasets):
     return cfg
 
 
-def command(job, output):
+def command(job, output, host_only=False):
     args = [sys.executable, str(ROOT / job['entrypoint']), job['model']]
     if job['method'] != 'STO':
         args.append(job['method'])
-    args.extend([job['dataset'], '--n', str(job['num_candidates']),
-                 '--hparams', str(ROOT / job['hparams']), '--output', str(output)])
-    args.extend(['--dtype', job['dtype']])
+    args.extend([job['dataset'], '--n', str(job['num_candidates'])])
+    if 'host' in job:
+        args.extend(['--host', job['host']])
+    if host_only:
+        args.append('--host-only')
+    else:
+        args.extend(['--hparams', str(ROOT / job['hparams'])])
+    args.extend(['--output', str(output), '--dtype', job['dtype']])
     if job.get('require_all_layer_updates'):
         args.append('--require-all-layer-updates')
     return args
@@ -51,9 +56,10 @@ def command(job, output):
 def main():
     manifest = json.loads((ROOT / 'configs/experiments.json').read_text())
     jobs = manifest['experiments'] + list(scaling_jobs())
-    parser = argparse.ArgumentParser(description='Preview configurations or run STO and MEMIT.')
+    parser = argparse.ArgumentParser(description='Preview configurations or run edits.')
     parser.add_argument('--list', action='store_true')
     parser.add_argument('--job', choices=[job['id'] for job in jobs])
+    parser.add_argument('--host-only', action='store_true', help='Run the Table 3 baseline without STO.')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--gpu', default='0', help='One CUDA device index or UUID.')
     parser.add_argument('--execute', action='store_true')
@@ -67,14 +73,17 @@ def main():
     if ',' in args.gpu:
         parser.error('--gpu must identify one device')
     job = next(item for item in jobs if item['id'] == args.job)
-    output = (args.output or ROOT / 'outputs' / job['id']).resolve()
+    if args.host_only and 'host' not in job:
+        parser.error('--host-only requires a Table 3 job')
+    name = job['id'].removesuffix('-sto') if args.host_only else job['id']
+    output = (args.output or ROOT / 'outputs' / name).resolve()
     if job['method'] == 'AlphaEdit':
         if args.execute:
             parser.error('AlphaEdit uses the upstream FE entry point. Omit --execute to print its configuration.')
         print(json.dumps({'entrypoint': job['entrypoint'], 'cfg': alphaedit_config(job, manifest['datasets']),
                           'metrics_path': str(output / 'eight-metrics.json')}, indent=2))
         return
-    cmd = command(job, output)
+    cmd = command(job, output, args.host_only)
     print('CUDA_VISIBLE_DEVICES=' + shlex.quote(args.gpu) + ' ' + shlex.join(cmd), flush=True)
     if args.execute:
         if output.exists():

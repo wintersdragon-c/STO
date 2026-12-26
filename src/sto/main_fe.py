@@ -25,7 +25,7 @@ def layer_mu(hparams: STOHyperParams, i: int) -> float:
     return float(mu[i] if isinstance(mu, (list, tuple)) else mu)
 
 
-def apply_sto_fe_to_model(model, tok, requests, hparams: STOHyperParams, cfg, run_dir=None):
+def apply_sto_fe_to_model(model, tok, requests, hparams: STOHyperParams, cfg, run_dir=None, host="memit"):
     assert list(cfg.llms.layers) == list(hparams.layers), (cfg.llms.layers, hparams.layers)
     for key in ("rewrite_module_tmp", "fact_token", "layer_module_tmp"):
         assert cfg.llms[key] == getattr(hparams, key), key
@@ -44,11 +44,15 @@ def apply_sto_fe_to_model(model, tok, requests, hparams: STOHyperParams, cfg, ru
     weights_copy = {name: weight.detach().clone() for name, weight in weights.items()}
     covs = None
     if root:
-        covs = [
-            get_cov(cfg, model, tok, layer, cfg.llms.mom2_dataset, cfg.llms.mom2_n_samples, cfg.llms.mom2_dtype,
-                    force_recompute=False, cache_filename_suffix=cfg.cache_filename_suffix)
-            for layer in cfg.llms.layers
-        ]
+        if host != "alphaedit":
+            covs = [
+                get_cov(cfg, model, tok, layer, cfg.llms.mom2_dataset, cfg.llms.mom2_n_samples, cfg.llms.mom2_dtype,
+                        force_recompute=False, cache_filename_suffix=cfg.cache_filename_suffix)
+                for layer in cfg.llms.layers
+            ]
+        if host != "memit":
+            from . import fe_hosts
+            solve = fe_hosts.make_solve(host, cfg, covs)
     context_templates = from_root(get_context_templates, model, tok)
 
     def keys_fn(model, tok, requests, _hparams, layer, context_templates):
@@ -69,16 +73,20 @@ def apply_sto_fe_to_model(model, tok, requests, hparams: STOHyperParams, cfg, ru
             layer_ks = layer_ks.T
             print(f"Writing {layer_ks.size(1)} key/value pair(s) into layer {layer}")
             targets = targets.repeat_interleave(layer_ks.size(1) // targets.size(1), dim=1)
-            layer_ks, targets = layer_ks.double(), targets.double()
             scale = layer_scale(hparams, i)
-            resid = targets * scale
-            device = layer_ks.device
-            upd_matrix = torch.linalg.solve(
-                layer_ks @ layer_ks.T + layer_mu(hparams, i) * covs[i].to(device).double()
-                + cfg.algs.L2 * torch.eye(layer_ks.shape[0], device=device).double(),
-                layer_ks @ resid.T,
-            )
-            upd_matrix = upd_matrix_match_shape(upd_matrix, weights[weight_name].shape)
+            if host == "memit":
+                layer_ks, targets = layer_ks.double(), targets.double()
+                resid = targets * scale
+                device = layer_ks.device
+                mu = layer_mu(hparams, i)
+                upd_matrix = torch.linalg.solve(
+                    layer_ks @ layer_ks.T + mu * covs[i].to(device).double()
+                    + cfg.algs.L2 * torch.eye(layer_ks.shape[0], device=device).double(),
+                    layer_ks @ resid.T,
+                )
+                upd_matrix = upd_matrix_match_shape(upd_matrix, weights[weight_name].shape)
+            else:
+                upd_matrix, resid, mu = solve(i, layer_ks, targets, scale, weights_copy[weight_name])
             delta = upd_matrix.float()
             with torch.no_grad():
                 weights[weight_name][...] = weights_copy[weight_name] + delta
@@ -91,7 +99,8 @@ def apply_sto_fe_to_model(model, tok, requests, hparams: STOHyperParams, cfg, ru
                 "avg_nll": sum(d["nll"] for d in layer_diagnostics) / n,
                 "residual_allocation": hparams.residual_allocation,
                 "write_scale": scale,
-                "mu": layer_mu(hparams, i),
+                **({"host": host} if host != "memit" else {}),
+                "mu": mu,
                 "raw_residual_norm": float(targets.norm().item()),
                 "write_residual_norm": float(resid.norm().item()),
                 "update_norm": float(upd_matrix.norm().item()),
