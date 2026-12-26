@@ -13,7 +13,7 @@ READINESS = Path(os.environ.get('STO_WIKIPEDIA_READINESS', str(fe_common.SHARED_
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('model', choices=['gpt2'], help='Use src/baselines/qwen_stats.py for Qwen.')
+    parser.add_argument('model', choices=['gpt2', 'gptj'], help='Use src/baselines/qwen_stats.py for Qwen.')
     parser.add_argument('--layers', type=int, nargs='+', required=True)
     parser.add_argument('--cache-dir', required=True)
     args = parser.parse_args()

@@ -1,7 +1,8 @@
 {
   "tables": [
     1,
-    2
+    2,
+    5
   ],
   "selection": "first",
   "joint_batches": 1,
@@ -117,6 +118,36 @@
       "evaluation_count": 2000,
       "hparams": "configs/sto/qwen_zsre.json",
       "entrypoint": "src/run_sto.py"
+    },
+    {
+      "id": "gptj-mcf-sto",
+      "table": 5,
+      "model": "gptj",
+      "model_id": "EleutherAI/gpt-j-6B",
+      "dataset": "mcf",
+      "method": "STO",
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/sto/gptj_mcf.json",
+      "entrypoint": "src/run_sto.py"
+    },
+    {
+      "id": "gptj-zsre-sto",
+      "table": 5,
+      "model": "gptj",
+      "model_id": "EleutherAI/gpt-j-6B",
+      "dataset": "zsre",
+      "method": "STO",
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/sto/gptj_zsre.json",
+      "entrypoint": "src/run_sto.py"
     }
   ],
   "fe_baselines": {
@@ -127,6 +158,10 @@
       },
       "qwen": {
         "hparams": "configs/baselines/FE/qwen.json",
+        "target_layer": 8
+      },
+      "gptj": {
+        "hparams": "configs/baselines/FE/gptj.json",
         "target_layer": 8
       }
     },
@@ -150,6 +185,10 @@
       "statistics_model_dtype": "float32",
       "statistics_dtype": "float32",
       "max_sequence_length": 4096
+    },
+    "gptj": {
+      "STO": "20220301.en",
+      "FE": "20220301.en"
     }
   },
   "target_loss_threshold": 0.05
