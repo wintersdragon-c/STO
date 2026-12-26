@@ -1,5 +1,3 @@
-"""Fetch published MEMIT 100K Wikipedia second moments."""
-
 import json
 import os
 import subprocess
@@ -34,7 +32,6 @@ def download(item):
 
 if __name__ == '__main__':
     tasks = [('gpt2-xl', 'gpt2-xl', 'transformer.h.{}.mlp.c_proj', layer, 6400) for layer in range(13, 18)]
-    tasks += [('EleutherAI_gpt-j-6B', 'gpt-j-6B', 'transformer.h.{}.mlp.fc_out', layer, 16384) for layer in range(3, 9)]
     with ThreadPoolExecutor(max_workers=2) as pool:
         evidence = list(pool.map(download, tasks))
     (Path(os.environ.get('STO_BASELINE_STATS', str(ROOT / 'cache/baselines/stats'))) / 'official-assets.json').write_text(json.dumps(evidence, indent=2))

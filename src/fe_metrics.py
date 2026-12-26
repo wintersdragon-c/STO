@@ -1,5 +1,3 @@
-"""FE official eight-metric evaluation for edited causal language models."""
-
 import importlib
 import importlib.util
 import json
@@ -72,11 +70,6 @@ def _progress(stage, index, total):
 
 
 def collect_reference(model, tok, records, data_name, fe_root):
-    """Return ordered W0 neighborhood first-token logits on CPU.
-
-    Records use the FE flat schema. Load the official editing host before calling
-    this function so that its ``util`` package remains the editing dependency.
-    """
     eval_one_edit, counterfact, zsre, _, _ = _official(fe_root)
     module = _module(data_name, counterfact, zsre)
     cfg = _config(data_name, True)
@@ -95,7 +88,6 @@ def collect_reference(model, tok, records, data_name, fe_root):
 
 
 def evaluate_edited(model, tok, records, data_name, fe_root, reference, output_dir):
-    """Save official per-record scores, neighborhood scores, and eight means."""
     eval_one_edit, counterfact, zsre, kl, topk = _official(fe_root)
     module = _module(data_name, counterfact, zsre)
     cfg = _config(data_name, False)

@@ -1,9 +1,3 @@
-"""
-Per-layer sparse residual solver for STO.
-
-Returns R_l (the residual delta) directly — NOT target_init + delta.
-The caller uses R_l as the value matrix in the closed-form writeback.
-"""
 from typing import Dict, List, Tuple
 
 import numpy as np
@@ -12,7 +6,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 try:
     from rome import repr_tools
-except ImportError:  # FE code base
+except ImportError:
     from locate_edit_utils import repr_tools
 from util import nethook
 from .target_tokenization import contextual_target_supervision
@@ -21,7 +15,6 @@ from .hparams import STOHyperParams, validate_min_steps_before_nll_stop
 
 
 def _get_device(model):
-    """Return the device of the model."""
     return next(model.parameters()).device
 
 
@@ -49,18 +42,6 @@ def compute_r(
     context_templates: List[List[str]],
     step_trace_path=None,
 ) -> Tuple[torch.Tensor, Dict[str, float]]:
-    """
-    Solve for the per-layer sparse residual R_l via gradient descent.
-
-    The learnable variable is `delta` (shape: hidden_dim). The optimization
-    injects `delta` at the fact-lookup token of `layer` and minimizes
-    NLL + KL + weight_decay + L1 over the target prediction.
-
-    Returns:
-        residual: the optimized delta (R_l) — shape (hidden_dim,).
-                  This IS the residual, not target_init + delta.
-        diagnostics: dict with per-step loss components for tuning.
-    """
     device = _get_device(model)
 
     lm_w, ln_f = (
@@ -71,7 +52,7 @@ def compute_r(
         lm_b = nethook.get_parameter(model, f"{hparams.lm_head_module}.bias")
     except LookupError:
         lm_b = None
-    if lm_b is None:  # AlphaEdit's nethook raises for a missing bias, FE's returns None
+    if lm_b is None:
         lm_b = next(model.parameters()).new_zeros(model.config.vocab_size)
 
     rewriting_prompt_templates = [
@@ -300,7 +281,6 @@ def compute_r(
             with torch.no_grad():
                 delta[...] = delta * max_norm / delta.norm()
 
-    # Write structured step trace if path provided
     if step_trace_path is not None:
         import json
         with open(step_trace_path, "a") as f:
@@ -308,7 +288,6 @@ def compute_r(
                 rec["layer"] = layer
                 f.write(json.dumps(rec, ensure_ascii=True) + "\n")
 
-    # Return the RESIDUAL (delta), not target_init + delta
     return delta.detach(), last_diag
 
 

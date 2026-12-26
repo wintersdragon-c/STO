@@ -1,4 +1,3 @@
-"""Prepare the Wikipedia 20220301.en corpus used by covariance collection."""
 import json
 import os
 from pathlib import Path

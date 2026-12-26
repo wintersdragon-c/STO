@@ -1,4 +1,3 @@
-"""Run one of the 18 table configurations; print the command unless --execute is set."""
 import argparse
 import json
 import os
@@ -16,16 +15,15 @@ def command(job, output):
         args.append(job['method'])
     args.extend([job['dataset'], '--n', str(job['num_candidates']),
                  '--hparams', str(ROOT / job['hparams']), '--output', str(output)])
-    if job['method'] == 'STO':
-        args.extend(['--dtype', job['dtype']])
-    elif job['require_all_layer_updates']:
+    args.extend(['--dtype', job['dtype']])
+    if job.get('require_all_layer_updates'):
         args.append('--require-all-layer-updates')
     return args
 
 
 def main():
     jobs = json.loads((ROOT / 'configs/experiments.json').read_text())['experiments']
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='Preview or run a Table 1 experiment.')
     parser.add_argument('--list', action='store_true')
     parser.add_argument('--job', choices=[job['id'] for job in jobs])
     parser.add_argument('--output', type=Path)

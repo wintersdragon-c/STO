@@ -1,11 +1,3 @@
-"""FE official eight-metric evaluation with the records split over torch.distributed ranks.
-
-Each rank takes one contiguous block of the records (sto.dist.shard_bounds). Rank 0 gathers
-the per-record scores, the per-neighbor rows and the integer top-k overlap counts in record
-order and aggregates them with the formulas of fe_metrics.evaluate_edited. Without an
-initialized process group both entry points are the fe_metrics single-process path.
-"""
-
 import json
 import os
 from pathlib import Path
@@ -21,7 +13,6 @@ from sto.dist import from_root, gather_cpu, is_dist, rank, recv_cpu, send_cpu, s
 
 
 def _gather_reference(reference):
-    """The full ordered W0 reference on rank 0 (None on the other ranks) from every rank's block."""
     if not is_dist():
         return reference
     layout = gather_cpu([(item["case_id"], len(item["rows"])) for item in reference])
@@ -41,12 +32,6 @@ def _gather_reference(reference):
 
 
 def shard_reference(model, tok, records, data_name, fe_root, ref_file):
-    """This rank's block of the ordered W0 reference, and whether ref_file supplied it.
-
-    A cache hit loads ref_file (memory-mapped under dist) and keeps this rank's block. A miss
-    collects the block on this rank; with ref_file set, rank 0 assembles the full reference and
-    writes it atomically under the same name.
-    """
     start, stop = shard_bounds(len(records))
     hit = from_root(lambda: ref_file is not None and ref_file.exists())
     if hit:
@@ -71,12 +56,6 @@ def shard_reference(model, tok, records, data_name, fe_root, ref_file):
 
 
 def evaluate_edited_dist(model, tok, records, data_name, fe_root, reference, output_dir):
-    """fe_metrics.evaluate_edited over this rank's block of records, aggregated on rank 0.
-
-    records is the full ordered list and reference this rank's block of the W0 reference (the
-    full reference without dist). Rank 0 writes percase_post.json, neighborhood_metrics.json and
-    eight-metrics.json in record order and returns the eight means; other ranks return None.
-    """
     if not is_dist():
         return evaluate_edited(model, tok, records, data_name, fe_root, reference, output_dir)
     start, stop = shard_bounds(len(records))
@@ -131,9 +110,6 @@ def evaluate_edited_dist(model, tok, records, data_name, fe_root, reference, out
     percase = [item for part in parts for item in part[0]]
     neighbors = [row for part in parts for row in part[1]]
     counts = [row_counts for part in parts for row_counts in part[2]]
-    # evaluate_edited's aggregation: total_rows is the number of reference rows, one per neighbor
-    # row; D_KL accumulates dkl / total_rows in record order; top-k divides the summed integer
-    # overlap counts (a CUDA int64 tensor there) by total_rows * k.
     total_rows = len(neighbors)
     names = ("eff_success", "eff_acc", "gen_success", "gen_acc")
     eight = {

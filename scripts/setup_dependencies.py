@@ -1,4 +1,3 @@
-"""Fetch pinned upstream repositories and bind their two evaluation datasets."""
 import hashlib
 import json
 from pathlib import Path
@@ -27,10 +26,11 @@ def main():
             raise RuntimeError(f'{name}: expected {commit}, found {actual}; existing files retained')
     fe = vendor / 'FE'
     patch = ROOT / 'src/patches/fe_optional_import.patch'
-    check = subprocess.run(['git', '-C', str(fe), 'apply', '--reverse', '--check', str(patch)], capture_output=True)
+    apply = ['git', '-C', str(fe), 'apply', '--unidiff-zero']
+    check = subprocess.run([*apply, '--reverse', '--check', str(patch)], capture_output=True)
     if check.returncode:
-        subprocess.run(['git', '-C', str(fe), 'apply', '--check', str(patch)], check=True)
-        subprocess.run(['git', '-C', str(fe), 'apply', str(patch)], check=True)
+        subprocess.run([*apply, '--check', str(patch)], check=True)
+        subprocess.run([*apply, str(patch)], check=True)
     data = ROOT / 'data'
     data.mkdir(exist_ok=True)
     hashes = {}

@@ -1,6 +1,3 @@
-"""Shared setup for STO: FE code path, Hydra config,
-records, model and tokenizer. FE processes import FE modules only, never sto.* or the AlphaEdit host."""
-
 import hashlib
 import json
 import os
@@ -23,11 +20,8 @@ FE_CACHE = Path(os.environ.get('STO_FE_CACHE', str(ROOT / 'cache/fe'))).resolve(
 FE_Z = TUNE / 'fe-z'
 SHARED_DATA = Path(os.environ.get('STO_DATA_ROOT', str(ROOT / 'data'))).resolve()
 MODEL_ROOT = Path(os.environ.get('STO_MODEL_ROOT', str(ROOT / 'models'))).resolve()
-# short name -> (FE llms.name, FE llms yaml)
 MODELS = {
     'gpt2': ('gpt2-xl', 'gpt2-xl'),
-    'gptj': ('EleutherAI/gpt-j-6B', 'gpt-j-6b'),
-    'qwen': ('Qwen/Qwen2.5-7B-Instruct', 'qwen2.5-7b'),
 }
 DATA = {'mcf': 'multi_counterfact_20877', 'zsre': 'zsre_mend_eval_19086'}
 FE_ROOT = None
@@ -38,7 +32,6 @@ def write_json(path, value):
 
 
 def setup(fe_root=FE_STO, dtype='float32'):
-    """Put the FE copy first on sys.path and fix versions, seeds, TF32 and the default dtype."""
     global FE_ROOT
     FE_ROOT = Path(fe_root)
     sys.path.insert(0, str(FE_ROOT))
@@ -50,9 +43,7 @@ def setup(fe_root=FE_STO, dtype='float32'):
     torch.cuda.manual_seed_all(0)
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
-    # FE's compute_z allocates delta with the default dtype.
     torch.set_default_dtype(getattr(torch, dtype))
-    # FE-memit prints "z error" as a tensor (4 decimals by default); compute_z's "Delta norm" is a full float.
     torch.set_printoptions(precision=10)
 
 
@@ -60,11 +51,7 @@ def fe_commit(root=None):
     return subprocess.check_output(['git', '-C', str(root or FE_ROOT), 'rev-parse', 'HEAD'], text=True).strip()
 
 
-def compose(model, editor='memit', dtype='float32', dataset=None, records=None, zs_dir=None, upstream=None):
-    """FE config from FE's own configs/ (Hydra compose) with the fixed protocol overrides.
-
-    upstream maps llms keys to values; sto_l1_lambda is the only key FE's yaml lacks, so it alone
-    is added with '+' and a misspelled key fails the compose."""
+def compose(model, editor='memit', dtype='bfloat16', dataset=None, records=None, zs_dir=None, upstream=None):
     from hydra import compose as hydra_compose, initialize_config_dir
 
     overrides = [f'llms={MODELS[model][1]}', f'llms.name={MODELS[model][0]}', f'algs={editor}', f'model_dtype={dtype}', 'seed=0', 'gpu=0',
@@ -78,7 +65,6 @@ def compose(model, editor='memit', dtype='float32', dataset=None, records=None, 
 
 
 def load_records(dataset, n, case_ids=None):
-    """The first n FE records with case_id added, optionally the ordered subset of a manifest."""
     records = json.loads((SHARED_DATA / f'{DATA[dataset]}.json').read_text())[:n]
     assert len(records) == n
     for index, record in enumerate(records):
@@ -91,12 +77,11 @@ def load_records(dataset, n, case_ids=None):
 
 
 def ref_cache_file(ref_cache, model, dataset, n, selected):
-    """W0 reference cache name for the selected-records.json at path selected."""
     records_sha256 = hashlib.sha256(Path(selected).read_bytes()).hexdigest()
     return Path(ref_cache) / f'{model}_{dataset}_n{n}_{records_sha256}.pt'
 
 
-def load_model(model, dtype='float32'):
+def load_model(model, dtype='bfloat16'):
     path = MODEL_ROOT / model
     tok = AutoTokenizer.from_pretrained(path, local_files_only=True)
     tok.pad_token = tok.eos_token

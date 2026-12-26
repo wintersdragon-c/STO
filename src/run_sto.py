@@ -1,15 +1,3 @@
-"""STO on FE's MEMIT editor (sto/main_fe.py) under FE's protocol, then FE evaluation.
-
-    run_sto.py {gpt2,gptj,qwen} {mcf,zsre} --hparams STO.json --output DIR
-        [--dtype bfloat16] [--cache-dir DIR] [--ref-cache DIR] [--case-ids JSON]
-
-FE protocol: the first n records of FE's data file, a bf16 model (config.yaml model_dtype),
-float32 covariance read from <cache-dir>/stats/<model>/layer-<L>.npz, set_random_seed(0) at the
-start of the edit. With WORLD_SIZE > 1 each rank is one process on one GPU joined over gloo, and
-the ranks split the residual optimization, the W0 reference and the evaluation,
-rank 0 solves every layer and broadcasts the update, and only rank 0 writes the run directory.
-"""
-
 import argparse
 import hashlib
 import json
@@ -28,8 +16,8 @@ from omegaconf import OmegaConf
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
-import fe_common  # noqa: E402
-from fe_common import DATA, write_json  # noqa: E402
+import fe_common
+from fe_common import DATA, write_json
 
 DEFAULT_FE = fe_common.FE_STO
 DEFAULT_CACHE = fe_common.FE_CACHE
@@ -67,7 +55,6 @@ def main():
         run_dir.mkdir(parents=True, exist_ok=False)
     if world > 1:
         torch.distributed.barrier()
-    # FE first on sys.path; the default dtype stays float32 as in FE's main.py (delta and Adam in float32)
     fe_common.setup(fe_root=args.fe_root)
     sys.path.remove(str(SOURCE))
     sys.path.insert(1, str(SOURCE))
@@ -86,7 +73,6 @@ def main():
     cfg.cache_dir = str(Path(args.cache_dir).resolve())
     name = cfg.llms.name.replace('/', '-')
     for layer in cfg.llms.layers:
-        # a missing file would make FE recompute the covariance silently
         assert Path(f'{cfg.cache_dir}/stats/{name}/layer-{layer}.npz').exists(), f'missing covariance for layer {layer}'
     dist.assert_same((vars(args), records, asdict(hparams)), 'arguments, records and hparams')
     if world > 1:

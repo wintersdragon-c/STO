@@ -1,17 +1,3 @@
-"""
-Batched per-layer sparse residual solver for STO.
-
-compute_r_batch optimizes one residual row per request in a single forward
-pass per step. Row r follows the trajectory compute_r produces for request r
-alone: the prompts of different requests are independent sequences, the
-objective is the sum of the per-request losses, Adam acts elementwise with a
-step count shared by all rows, and every stopping rule is applied per row.
-Rows of stopped requests leave the batch, and the blocks up to the edit layer,
-whose output is fixed during the layer's optimization, run only at step 0.
-After step 0 the blocks above the edit layer process each prompt only from its
-edit position on: under causal attention the earlier positions do not depend on
-delta, so they enter as the keys and values recorded at step 0.
-"""
 from typing import Dict, List, Tuple
 
 import torch
@@ -30,7 +16,6 @@ from .target_tokenization import contextual_target_supervision
 
 
 def _prepare_request(tok, request: Dict, hparams: STOHyperParams, context_templates):
-    """Prompts, contextual target ids and lookup indices, built as compute_r builds them."""
     rewriting_prompt_templates = [
         context.format(request["prompt"])
         for context_types in context_templates
@@ -83,14 +68,6 @@ def compute_r_batch(
     layer: int,
     context_templates: List[List[str]],
 ) -> Tuple[torch.Tensor, List[Dict[str, float]]]:
-    """
-    Solve the per-layer sparse residuals of several requests at once.
-
-    Returns:
-        residuals: (hidden_dim, len(requests)); column r is the residual
-                   compute_r returns for requests[r].
-        diagnostics: one dict per request with compute_r's keys and meaning.
-    """
     device = _get_device(model)
 
     lm_w, ln_f = (
@@ -101,7 +78,7 @@ def compute_r_batch(
         lm_b = nethook.get_parameter(model, f"{hparams.lm_head_module}.bias")
     except LookupError:
         lm_b = None
-    if lm_b is None:  # AlphaEdit's nethook raises for a missing bias, FE's returns None
+    if lm_b is None:
         lm_b = next(model.parameters()).new_zeros(model.config.vocab_size)
 
     prepared = [
@@ -110,8 +87,6 @@ def compute_r_batch(
     n_req = len(prepared)
     n_rw = len(prepared[0]["texts"]) - 1
 
-    # Rows 0 .. n_req*n_rw-1 hold the rewriting prompts (request-major); the
-    # last n_req rows hold each request's KL prompt.
     kl_row0 = n_req * n_rw
     input_tok = tok(
         [text for item in prepared for text in item["texts"][:-1]]
@@ -121,7 +96,6 @@ def compute_r_batch(
     ).to(device)
     lengths = input_tok["attention_mask"].sum(1).tolist()
     full_width = input_tok["input_ids"].shape[1]
-    # Suffix batches gather positions by row length, which assumes right padding.
     assert torch.equal(
         input_tok["attention_mask"].bool(),
         torch.arange(full_width, device=device) < input_tok["attention_mask"].sum(1, keepdim=True),
@@ -130,8 +104,6 @@ def compute_r_batch(
     layout = []
     for r, item in enumerate(prepared):
         rows = [r * n_rw + j for j in range(n_rw)] + [kl_row0 + r]
-        # compute_r pads a request's prompts to that request's longest prompt,
-        # so a negative lookup index counts back from that width.
         width = max(lengths[row] for row in rows)
         target_ids = item["target_ids"]
         layout.append({
@@ -145,7 +117,6 @@ def compute_r_batch(
             "target_len": len(target_ids),
         })
     max_target_len = max(len(item["target_ids"]) for item in prepared)
-    # Each row's suffix starts at its edit position; its NLL positions lie at or after it.
     starts = {row: pos for item in layout for row, pos in item["edit"]}
     assert all(pos >= starts[row] for item in layout for row, _, pos, _ in item["nll"]), (
         "an NLL position precedes the edit position; the suffix batches need fact_token subject_*"
@@ -157,12 +128,6 @@ def compute_r_batch(
     layer_cache, prefix_kv = None, None
 
     def build(act, suffix):
-        """Batch tensors for the still-active requests act; rows of stopped requests are dropped.
-        The step-0 batch holds the full prompts with the right padding trimmed to the longest
-        remaining row. A suffix batch holds each row from its edit position on, right-padded;
-        the earlier positions enter the blocks above the edit layer as left-padded step-0 keys
-        and values, and the edit layer replays its step-0 output at the suffix positions.
-        delta keeps one row per request, so edit_req indexes it with the request's own position."""
         sel = [row for r in act for row in layout[r]["rows"][:-1]] + [layout[r]["rows"][-1] for r in act]
         new_row = {row: i for i, row in enumerate(sel)}
         shift = {row: starts[row] if suffix else 0 for row in sel}
@@ -214,10 +179,6 @@ def compute_r_batch(
     n_layers = model.config.num_hidden_layers
 
     def prefix_cache(prefix):
-        """A cache with the step-0 keys and values of the positions before each row's suffix in the
-        blocks above the edit layer. GPT-J and Qwen2 attention append the suffix through update;
-        GPT-2 reads the cache by index as (key, value) pairs and takes the past length from block 0.
-        Blocks 0..layer are stubbed, so their entries only carry that length (block 0) or are empty."""
         first = prefix[layer + 1]
         empty = first[0].new_zeros(0)
         cache = DynamicCache()
@@ -246,13 +207,8 @@ def compute_r_batch(
         return cur_out
 
     def keep_kl_positions(module, args):
-        # The model's own vocabulary logits are read only at the KL lookup tokens.
         return (args[0][batch["kl_rows"], batch["kl_pos"]].unsqueeze(1),) + tuple(args[1:])
 
-    # Blocks 0..layer see neither delta nor any weight change during this layer's
-    # optimization, so after step 0 their forward is replaced: blocks below the edit
-    # layer pass their input through and the edit layer returns its step-0 output
-    # (a fresh copy, since edit_output_fn adds delta in place).
     stubbed = [nethook.get_module(model, hparams.layer_module_tmp.format(i)) for i in range(layer + 1)]
 
     def passthrough(*args, **kwargs):
@@ -309,8 +265,6 @@ def compute_r_batch(
                     kl_distr_init = kl_log_probs.detach().clone()
             _last_out = tr[layer_name].output
 
-            # Only the target positions carry NLL mass; every other position of
-            # compute_r's dense (prompt, position) grid is masked to zero.
             n_act = len(running)
             full_repr = _extract_hidden(tr[loss_layer_name].output)
             log_probs = torch.log_softmax(
@@ -424,7 +378,6 @@ def compute_r_batch(
                     not below_early_stop_loss[i]
                     and it != hparams.solver_num_steps - 1
                 ):
-                    # Keeps optimizing; any other branch ends this request.
                     continue
                 active[r] = False
 
@@ -460,8 +413,6 @@ def compute_r_batch(
                 delta[clamp] = (
                     delta[clamp] * max_norm[clamp].unsqueeze(1) / norms[clamp].unsqueeze(1)
                 )
-                # Adam momentum moves rows with zero gradient; a stopped row keeps
-                # the value it had when it stopped.
                 delta[stopped] = held[stopped]
     finally:
         head_hook.remove()

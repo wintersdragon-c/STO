@@ -42,7 +42,6 @@ def validate_solver_l1_layer_scales(
 
 @dataclass
 class STOHyperParams(HyperParams):
-    # MEMIT-compatible fields (shared with stock MEMIT for key/cov reuse)
     layers: List[int]
     layer_selection: Literal["all", "random"]
     fact_token: Literal["last", "subject_first", "subject_last", "subject_first_after_last"]
@@ -55,7 +54,6 @@ class STOHyperParams(HyperParams):
     mom2_adjustment: bool
     mom2_update_weight: float
 
-    # Module templates
     rewrite_module_tmp: str
     layer_module_tmp: str
     mlp_module_tmp: str
@@ -63,12 +61,10 @@ class STOHyperParams(HyperParams):
     ln_f_module: str
     lm_head_module: str
 
-    # Statistics
     mom2_dataset: str
     mom2_n_samples: int
     mom2_dtype: str
 
-    # Sparse residual solver
     solver_l1_lambda: float
     solver_num_steps: int
     solver_lr: float
@@ -86,9 +82,7 @@ class STOHyperParams(HyperParams):
     residual_allocation: Literal["dynamic_remaining", "legacy_fixed_scales"] = "dynamic_remaining"
     layer_update_scales: Optional[List[float]] = None
 
-    # Requests optimized together in one compute_r call; 1 keeps the per-request loop.
     solver_batch_size: int = field(default=1, kw_only=True)
-    # Closed-form host: MEMIT covariance solve or AlphaEdit null-space solve.
     solver_host: Literal["memit", "alphaedit"] = field(default="memit", kw_only=True)
     nullspace_threshold: Optional[float] = field(default=None, kw_only=True)
     L2: Optional[float] = field(default=None, kw_only=True)

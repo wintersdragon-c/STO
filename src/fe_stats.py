@@ -1,10 +1,3 @@
-"""Collect mom2 with FE's own get_cov: wikipedia 20220301.en, bf16 model, float32 statistics.
-
-    fe_stats.py {gpt2,gptj,qwen} --layers 13 14 --cache-dir DIR
-
-Writes DIR/stats/<FE model name>/layer-<L>.npz, the path FE's memit_main reads.
-"""
-
 import argparse
 import importlib
 import json
@@ -44,7 +37,6 @@ def main():
     official_tally = stats.tally
 
     def tally_without_workers(*a, **k):
-        # CPFS has no unix sockets for DataLoader workers; workers do not change the samples
         return official_tally(*a, **{**k, 'num_workers': 0})
 
     stats.tally = tally_without_workers

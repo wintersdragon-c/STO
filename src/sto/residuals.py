@@ -1,5 +1,3 @@
-"""Per-layer residual targets for all requests, per request or in request blocks."""
-
 import torch
 
 from .compute_r import compute_r
@@ -7,7 +5,6 @@ from .compute_r_batched import compute_r_batch
 
 
 def compute_layer_residuals(model, tok, requests, hparams, layer, context_templates):
-    """Return the residual targets (hidden_dim, n) and per-request diagnostics."""
     if hparams.solver_batch_size <= 1:
         r_list, layer_diagnostics = [], []
         for request in requests:

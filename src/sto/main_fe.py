@@ -1,11 +1,3 @@
-"""STO on FE's MEMIT editor: FE's seed, context templates, keys, covariance and closed-form solve,
-with each layer's residual from STO's per-layer optimization written before the next layer.
-
-Copied from FE algs/memit/memit_main.py (apply_memit_to_model + batch_edit) for one joint batch;
-the z-cache residual `zs - cur_zs` is replaced by compute_layer_residuals, and the update of
-layer i is written immediately so later layers optimize on the partly edited model.
-"""
-
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -22,7 +14,6 @@ from .hparams import STOHyperParams
 
 
 def layer_scale(hparams: STOHyperParams, i: int) -> float:
-    """Share of layer i's residual written into layer i."""
     scale = hparams.layer_update_scales[i] if hparams.layer_update_scales is not None else 1.0
     if hparams.residual_allocation == "dynamic_remaining":
         return scale / (len(hparams.layers) - i)
@@ -58,7 +49,6 @@ def apply_sto_fe_to_model(model, tok, requests, hparams: STOHyperParams, cfg, ru
                     force_recompute=False, cache_filename_suffix=cfg.cache_filename_suffix)
             for layer in cfg.llms.layers
         ]
-    # FE generates the templates right after set_random_seed(0) on the unedited model
     context_templates = from_root(get_context_templates, model, tok)
 
     def keys_fn(model, tok, requests, _hparams, layer, context_templates):

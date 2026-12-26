@@ -1,7 +1,4 @@
-"""Run one joint edit with official algorithm and FE evaluation functions."""
-
 import argparse
-import ast
 import json
 import os
 import random
@@ -22,11 +19,7 @@ ROOT = Path(os.environ.get('STO_ROOT', str(Path(__file__).resolve().parents[2]))
 HOST = Path(os.environ.get('STO_ALPHAEDIT_ROOT', str(ROOT / 'vendor/AlphaEdit'))).resolve()
 FE = Path(os.environ.get('STO_FE_ROOT', str(ROOT / 'vendor/FE'))).resolve()
 SOURCE = Path(__file__).resolve().parent
-MODELS = {
-    'gpt2': ('gpt2-xl', 'gpt2-xl'),
-    'gptj': ('EleutherAI/gpt-j-6B', 'EleutherAI_gpt-j-6B'),
-    'qwen': ('Qwen/Qwen2.5-7B-Instruct', 'Qwen2.5-7B-Instruct'),
-}
+MODELS = {'gpt2': 'gpt2-xl'}
 DATA = {'mcf': 'multi_counterfact_20877', 'zsre': 'zsre_mend_eval_19086'}
 
 
@@ -49,25 +42,18 @@ def bind_host(run_dir):
     sys.path.insert(1, str(SOURCE.parent))
 
 
-def official_project_function(get_cov):
-    path = HOST / 'experiments/evaluate.py'
-    tree = ast.parse(path.read_text())
-    function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'get_project')
-    namespace = {'torch': torch, 'get_cov': get_cov}
-    exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), 'exec'), namespace)
-    return namespace['get_project']
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('model', choices=MODELS)
-    parser.add_argument('algorithm', choices=['MEMIT', 'AlphaEdit'])
+    parser.add_argument('algorithm', choices=['MEMIT'])
     parser.add_argument('dataset', choices=DATA)
     parser.add_argument('--n', type=int, default=2000)
     parser.add_argument('--output', required=True)
     parser.add_argument('--hparams', required=True, help='Baseline hyperparameter JSON.')
+    parser.add_argument('--dtype', default='bfloat16', choices=['bfloat16'])
     parser.add_argument('--require-all-layer-updates', action='store_true')
     args = parser.parse_args()
+    path = Path(args.hparams).resolve()
     run_dir = Path(args.output).resolve()
     run_dir.mkdir(parents=True, exist_ok=False)
     bind_host(run_dir)
@@ -79,16 +65,10 @@ def main():
     torch.cuda.manual_seed_all(0)
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
-    identity, hparam_name = MODELS[args.model]
-    path = Path(args.hparams).resolve()
-    if args.algorithm == 'MEMIT':
-        from memit.memit_hparams import MEMITHyperParams
-        from memit.memit_main import apply_memit_to_model
-        hparams = MEMITHyperParams.from_json(path)
-    elif args.algorithm == 'AlphaEdit':
-        from AlphaEdit.AlphaEdit_hparams import AlphaEditHyperParams
-        from AlphaEdit.AlphaEdit_main import apply_AlphaEdit_to_model, get_cov
-        hparams = AlphaEditHyperParams.from_json(path)
+    identity = MODELS[args.model]
+    from memit.memit_hparams import MEMITHyperParams
+    from memit.memit_main import apply_memit_to_model
+    hparams = MEMITHyperParams.from_json(path)
     from util import nethook
     from fe_metrics import collect_reference, evaluate_edited
     data_path = Path(os.environ.get('STO_DATA_ROOT', str(ROOT / 'data'))) / f'{DATA[args.dataset]}.json'
@@ -101,7 +81,7 @@ def main():
     tok = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
     tok.pad_token = tok.eos_token
     tok.padding_side = 'right'
-    model = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=torch.float32, local_files_only=True).eval().cuda()
+    model = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=getattr(torch, args.dtype), local_files_only=True).eval().cuda()
     model.config._name_or_path = identity
     protocol = {
         'model': identity, 'model_path': str(model_path), 'model_dtype': str(model.dtype),
@@ -113,7 +93,7 @@ def main():
         'fe_commit': subprocess.check_output(['git', '-C', str(FE), 'rev-parse', 'HEAD'], text=True).strip(),
         'torch': torch.__version__, 'transformers': transformers.__version__,
         'locality': 'FE official first-answer-token pre||post and top-k overlap',
-        'solve': 'official GPU float64 MEMIT' if args.algorithm == 'MEMIT' else 'official AlphaEdit GPU float32',
+        'solve': 'official GPU float64 MEMIT',
     }
     write_json(run_dir / 'protocol.json', protocol)
     print('MODEL_LOADED', identity, model.dtype, 'N', len(records), flush=True)
@@ -124,28 +104,19 @@ def main():
         for item in records
     ]
     names = [f'{hparams.rewrite_module_tmp.format(layer)}.weight' for layer in hparams.layers]
-    original = {name: nethook.get_parameter(model, name).detach().cpu().clone() for name in names}
+    original = {name: nethook.get_parameter(model, name).detach().cpu().float().clone() for name in names}
     started = time.time()
-    if args.algorithm == 'MEMIT':
-        model, _ = apply_memit_to_model(model, tok, requests, hparams, cache_template=str(run_dir / 'z-cache/layer_{}_clamp_{}_case_{}.npz'))
-    elif args.algorithm == 'AlphaEdit':
-        get_project = official_project_function(get_cov)
-        dimension = original[names[0]].shape[0 if args.model == 'gpt2' else 1]
-        cache_c = torch.zeros(len(names), dimension, dimension)
-        project = torch.zeros_like(cache_c)
-        for i, layer in enumerate(hparams.layers):
-            project[i] = get_project(model, tok, layer, hparams)
-            print('PROJECT_READY', layer, flush=True)
-        model, cache_c = apply_AlphaEdit_to_model(model, tok, requests, hparams, cache_template=str(run_dir / 'z-cache/layer_{}_clamp_{}_case_{}.npz'), cache_c=cache_c, P=project)
-        del project, cache_c
+    model, _ = apply_memit_to_model(
+        model, tok, requests, hparams,
+        cache_template=str(run_dir / 'z-cache/layer_{}_clamp_{}_case_{}.npz'),
+    )
     edit_seconds = time.time() - started
-    saved = {name: nethook.get_parameter(model, name).detach().cpu().clone() for name in names}
+    saved = {name: nethook.get_parameter(model, name).detach().cpu().float().clone() for name in names}
     changes = {name: torch.linalg.vector_norm(saved[name] - original[name]).item() for name in names}
     assert all(np.isfinite(value) for value in changes.values())
     assert any(value > 0 for value in changes.values())
     if args.require_all_layer_updates:
         assert all(value > 0 for value in changes.values())
-    torch.save(saved, run_dir / 'edited-weights.pt')
     write_json(run_dir / 'edit-evidence.json', {'update_norm_cpu_fp32': changes, 'edit_seconds': edit_seconds, 'max_cuda_allocated_bytes': torch.cuda.max_memory_allocated()})
     del original, saved
     model.eval()
