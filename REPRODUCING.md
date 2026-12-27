@@ -1,0 +1,88 @@
+# Reproducing the STO experiments
+
+Run the commands from the repository root in a fresh Python environment on Linux. Use Python 3.10 or 3.11, Git, curl and a CUDA driver compatible with the PyTorch 2.6.0 CUDA 12.4 build. Each job uses one BF16-capable GPU.
+
+## Models and data
+
+Place the model weights, configuration and tokenizer together in each directory you need. The runners load local files only. To use another parent directory, set `STO_MODEL_ROOT` and keep the same three subdirectory names.
+
+| Directory | Model card and license |
+| --- | --- |
+| `models/gpt2/` | [GPT2-XL](https://huggingface.co/openai-community/gpt2-xl) (MIT) |
+| `models/qwen/` | [Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct) (Apache-2.0) |
+| `models/gptj/` | [GPT-J-6B](https://huggingface.co/EleutherAI/gpt-j-6b) (Apache-2.0) |
+
+```bash
+python -m pip install -r requirements.txt
+python scripts/setup_dependencies.py
+python scripts/run.py --list
+```
+
+Setup checks out the pinned AlphaEdit and FE revisions, applies the FE optional import patch and copies the two [FE data files](https://github.com/jugechengzi/FE/tree/4de0dbaa7810ee3416eae5039f52395103db8c0f/data) into `data/`.
+
+### Sample selection
+
+All methods edit and evaluate the same first N records of the corresponding JSON array in file order, with seed 0 and one joint edit batch. Each size starts from the original model. The ranges below use zero-based positions and exclude the upper bound.
+
+| Benchmark | Input | Tables 1–3, 5, 7 and 9 | Figures 2 and 5 |
+| --- | --- | --- | --- |
+| [MCF](https://memit.baulab.info/) | `multi_counterfact_20877.json` | `[0, 2000)` | Figure 5, `[0, N)` |
+| [zsRE](https://nlp.cs.washington.edu/zeroshot/) | `zsre_mend_eval_19086.json` | `[0, 2000)` | Figure 2, `[0, N)` |
+
+N takes the values 2,000, 4,000, 6,000, 8,000 and 10,000. Table 6 uses the 10,000-edit endpoints. Table 8 summarizes the main STO configurations. The runners write the selected records to the local job directory.
+
+## Prepare statistics and projections
+
+For GPT2-XL MEMIT, download the [precomputed second moments](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/). For the other paths, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
+
+```bash
+export CUDA_VISIBLE_DEVICES=0
+python src/baselines/download_stats.py
+python scripts/prepare_wikipedia.py
+```
+
+The following commands collect FP32 second moments from 100,000 Wikipedia samples. GPT2-XL and GPT-J use FE with BF16 model weights. The Qwen collector uses FP32 weights and links its statistics into the FE cache for reuse by both runners.
+
+```bash
+python src/fe_stats.py gpt2 --layers 13 14 15 16 17 --cache-dir cache/fe
+python src/fe_stats.py gptj --layers 3 4 5 6 7 8 --cache-dir cache/fe
+for layer in 4 5 6 7 8; do
+    python src/baselines/qwen_stats.py "$layer"
+done
+```
+
+For AlphaEdit and AlphaEdit + STO, prepare the projection after collecting the corresponding model's statistics. Replace `gpt2` with `qwen` or `gptj` as needed.
+
+```bash
+python src/fe_projections.py gpt2
+```
+
+## Run and evaluate
+
+Preview a job without `--execute`. Each execution needs a fresh output directory. The runner writes all eight FE metrics to `outputs/<job-id>/eight-metrics.json` by default.
+
+```bash
+python scripts/run.py --job gpt2-mcf-sto
+python scripts/run.py --job gpt2-mcf-sto --gpu 0 --execute
+```
+
+The job's `dtype` selects BF16 model weights. STO recomputes the target after each layer update. At zero-based position i among L edited layers, the penalty coefficient is `solver_l1_lambda * solver_l1_layer_scales[i]`. The fraction of the residual written is `layer_update_scales[i] / (L - i)`, with a numerator of 1 when no update scales are set. Table 9 varies only the base penalty coefficient.
+
+For Tables 3 and 7, use the matching baseline job or pass `--host-only` to the combination job. Both select the same baseline output directory. Compute each difference from unrounded metrics, multiplying by 100 for all metrics except KL.
+
+For each figure, run the 15 jobs with the corresponding `figure2-` or `figure5-` prefix, then run `python scripts/plot_scaling.py --figure 2` or `python scripts/plot_scaling.py --figure 5`. The original GPT2-XL MEMIT runs at 2K–8K reused per-request targets from the same dataset's 10K run. The public runner computes those targets independently for each job.
+
+## Resource estimates
+
+The experiments used NVIDIA H20 GPUs with 96 GB of memory. Approximate editing times and peak PyTorch allocations for representative STO runs are shown below. Editing times exclude model loading, statistics collection and evaluation. Peak allocations cover the job through evaluation and exclude memory outside the PyTorch allocator.
+
+| Model | Dataset | Edits | Editing time | Peak allocated |
+| --- | --- | ---: | ---: | ---: |
+| GPT2-XL | MCF | 2,000 | 16 min | 15.1 GiB |
+| GPT2-XL | zsRE | 10,000 | 164 min | 11.2 GiB |
+| Qwen2.5-7B-Instruct | zsRE | 2,000 | 124 min | 25.2 GiB |
+| GPT-J-6B | zsRE | 2,000 | 82 min | 25.4 GiB |
+
+## Upstream terms
+
+See the [AlphaEdit license](https://github.com/jianghoucheng/AlphaEdit/blob/b84624f44dfe8fc6cd9e41df916c44124a0c46dc/LICENSE) and [EasyEdit license](https://github.com/zjunlp/EasyEdit/blob/5bb37e7ae545c4f3409e6f009fb7f2858954f170/LICENSE). The [pinned FE revision](https://github.com/jugechengzi/FE/tree/4de0dbaa7810ee3416eae5039f52395103db8c0f) has no top-level license file. Consult the upstream maintainers for permissions and the linked model and dataset pages for their respective terms.

@@ -1,5 +1,7 @@
 # Sparse Target Optimization (STO)
 
+See the [reproduction guide](REPRODUCING.md) for model paths, data selection, cache preparation, hardware and asset sources.
+
 ## Tables 1–3 and 5–9, Figures 2 and 5
 
 - [`configs/experiments.json`](configs/experiments.json) lists the MCF and zsRE runs and sets the model precision to BF16 for GPT2-XL, Qwen2.5-7B-Instruct and GPT-J-6B. Table 5 uses the first 2,000 records of each dataset for both editing and evaluation.
