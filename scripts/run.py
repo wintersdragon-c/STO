@@ -9,6 +9,20 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def fe_baseline_jobs(manifest):
+    baselines = manifest['fe_baselines']
+    for model, settings in baselines['models'].items():
+        cfg = json.loads((ROOT / settings['hparams']).read_text())
+        for dataset in manifest['datasets']:
+            for method in baselines['entrypoints']:
+                yield {
+                    'id': f'{model}-{dataset}-{method.lower()}',
+                    'model': model, 'dataset': dataset, 'method': method,
+                    'dtype': cfg['model_dtype'], 'num_candidates': cfg['num_edits'],
+                    'entrypoint': 'src/run_sto.py', 'host': method.lower(), 'host_only': True,
+                }
+
+
 def scaling_jobs():
     config = json.loads((ROOT / 'configs/scaling.json').read_text())
     for figure, panel in config['figures'].items():
@@ -38,12 +52,12 @@ def alphaedit_config(job, datasets):
 
 def command(job, output, host_only=False):
     args = [sys.executable, str(ROOT / job['entrypoint']), job['model']]
-    if job['method'] != 'STO':
+    if job['method'] == 'MEMIT':
         args.append(job['method'])
     args.extend([job['dataset'], '--n', str(job['num_candidates'])])
     if 'host' in job:
         args.extend(['--host', job['host']])
-    if host_only:
+    if host_only or job.get('host_only'):
         args.append('--host-only')
     else:
         args.extend(['--hparams', str(ROOT / job['hparams'])])
@@ -55,11 +69,11 @@ def command(job, output, host_only=False):
 
 def main():
     manifest = json.loads((ROOT / 'configs/experiments.json').read_text())
-    jobs = manifest['experiments'] + list(scaling_jobs())
+    jobs = manifest['experiments'] + list(fe_baseline_jobs(manifest)) + list(scaling_jobs())
     parser = argparse.ArgumentParser(description='Preview configurations or run edits.')
     parser.add_argument('--list', action='store_true')
     parser.add_argument('--job', choices=[job['id'] for job in jobs])
-    parser.add_argument('--host-only', action='store_true', help='Run the Table 3 baseline without STO.')
+    parser.add_argument('--host-only', action='store_true', help='Run a Table 3 or 7 host without STO.')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--gpu', default='0', help='One CUDA device index or UUID.')
     parser.add_argument('--execute', action='store_true')
@@ -73,18 +87,18 @@ def main():
     if ',' in args.gpu:
         parser.error('--gpu must identify one device')
     job = next(item for item in jobs if item['id'] == args.job)
-    if args.host_only and 'host' not in job:
-        parser.error('--host-only requires a Table 3 job')
+    if args.host_only and ('host' not in job or job['method'] != 'STO'):
+        parser.error('--host-only requires a Table 3 or 7 job')
     name = job['id'].removesuffix('-sto') if args.host_only else job['id']
     output = (args.output or ROOT / 'outputs' / name).resolve()
-    if job['method'] == 'AlphaEdit':
-        if args.execute:
-            parser.error('AlphaEdit uses the upstream FE entry point. Omit --execute to print its configuration.')
-        print(json.dumps({'entrypoint': job['entrypoint'], 'cfg': alphaedit_config(job, manifest['datasets']),
+    cmd = command(job, output, args.host_only)
+    preview = 'CUDA_VISIBLE_DEVICES=' + shlex.quote(args.gpu) + ' ' + shlex.join(cmd)
+    if not args.execute and job['method'] == 'AlphaEdit' and 'size_fields' in job:
+        print(json.dumps({'entrypoint': manifest['fe_baselines']['entrypoints']['AlphaEdit'],
+                          'cfg': alphaedit_config(job, manifest['datasets']), 'command': preview,
                           'metrics_path': str(output / 'eight-metrics.json')}, indent=2))
         return
-    cmd = command(job, output, args.host_only)
-    print('CUDA_VISIBLE_DEVICES=' + shlex.quote(args.gpu) + ' ' + shlex.join(cmd), flush=True)
+    print(preview, flush=True)
     if args.execute:
         if output.exists():
             parser.error(f'Choose a new output directory: {output} already exists')

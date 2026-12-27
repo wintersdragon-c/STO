@@ -25,7 +25,7 @@ def load_projections(cfg):
     projections = []
     for layer in cfg.llms.layers:
         path = Path(f"{cfg.cache_dir}/null_space_project/{name}/layer-{layer}{suffix}.pt")
-        assert path.exists(), f"missing null-space projection {path} (build it with python src/fe_projections.py gpt2)"
+        assert path.exists(), f"missing null-space projection {path} (run src/fe_projections.py for this model)"
         projections.append(torch.load(path, map_location="cpu"))
     return projections
 

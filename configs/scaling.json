@@ -23,7 +23,9 @@
       "require_all_layer_updates": true
     },
     "AlphaEdit": {
-      "entrypoint": "algs.alphaedit.apply_alphaedit_to_model",
+      "entrypoint": "src/run_sto.py",
+      "host": "alphaedit",
+      "host_only": true,
       "hparams": "configs/baselines/FE/gpt2.json",
       "overrides": {
         "gpu": 0,
