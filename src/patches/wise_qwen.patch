@@ -1,0 +1,42 @@
+diff --git a/algs/wise_qwen/WISE.py b/algs/wise_qwen/WISE.py
+--- a/algs/wise_qwen/WISE.py
++++ b/algs/wise_qwen/WISE.py
+@@ -127,0 +128,8 @@
++        layers = self.model.model.layers
++        assert len(layers) == 28 and self.get_adapter_layer() is layers[23].mlp.down_proj
++        self.prefix = None
++
++        def cache_prefix(module, inputs, result):
++            self.prefix = result[0].detach()
++
++        hook = layers[22].register_forward_hook(cache_prefix)
+@@ -202,0 +211,4 @@
++        self.model.model.layers = layers
++        hook.remove()
++        self.prefix = None
++
+@@ -236 +248,9 @@
+-        logits = self.model(**tokens).logits
++        args = dict(tokens)
++        args.pop('labels')
++        if self.prefix is not None:
++            args.pop('input_ids')
++            args['inputs_embeds'] = self.prefix
++        logits = self.model(**args).logits
++        if 'input_ids' in args:
++            assert self.prefix is not None and not self.prefix.requires_grad
++            self.model.model.layers = self.model.model.layers[23:]
+diff --git a/algs/wise_qwen/utils.py b/algs/wise_qwen/utils.py
+--- a/algs/wise_qwen/utils.py
++++ b/algs/wise_qwen/utils.py
+@@ -118,0 +119,10 @@
++    if hparams.target_suffix_labels:
++        assert not hparams.use_chat_template and hparams.objective_optimization == "only_label"
++        assert len(batch) == 1 and len_temp == 11 and tokenizer.padding_side == "left"
++        gold = tokenizer.encode(" " + labels[0], add_special_tokens=False)
++        n = len(gold)
++        assert n and tokenizer.pad_token_id not in gold
++        ids = tokens["input_ids"][:len_temp]
++        assert ids[:, -n:].tolist() == [gold] * len_temp
++        tokens["labels"][:len_temp, :-n] = mask_token
++        tokens["labels"][:len_temp, -n:] = ids[:, -n:]

@@ -25,12 +25,16 @@ def main():
         if actual != commit:
             raise RuntimeError(f'{name}: expected {commit}, found {actual}; existing files retained')
     fe = vendor / 'FE'
-    patch = ROOT / 'src/patches/fe_optional_import.patch'
+    wise = fe / 'algs/wise_qwen'
+    if not wise.exists():
+        shutil.copytree(fe / 'algs/wise', wise, ignore=shutil.ignore_patterns('__pycache__'))
     apply = ['git', '-C', str(fe), 'apply', '--unidiff-zero']
-    check = subprocess.run([*apply, '--reverse', '--check', str(patch)], capture_output=True)
-    if check.returncode:
-        subprocess.run([*apply, '--check', str(patch)], check=True)
-        subprocess.run([*apply, str(patch)], check=True)
+    for name in ('fe_optional_import.patch', 'wise_qwen.patch'):
+        patch = ROOT / 'src/patches' / name
+        check = subprocess.run([*apply, '--reverse', '--check', str(patch)], capture_output=True)
+        if check.returncode:
+            subprocess.run([*apply, '--check', str(patch)], check=True)
+            subprocess.run([*apply, str(patch)], check=True)
     data = ROOT / 'data'
     data.mkdir(exist_ok=True)
     hashes = {}

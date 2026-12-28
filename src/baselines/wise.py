@@ -14,7 +14,7 @@ from fe_metrics import collect_reference, evaluate_edited
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('model', choices=['gptj'])
+    parser.add_argument('model', choices=['gptj', 'qwen'])
     parser.add_argument('dataset', choices=DATA)
     parser.add_argument('--hparams', type=Path, required=True)
     parser.add_argument('--n', type=int, default=2000)
@@ -25,10 +25,14 @@ def main():
     setup()
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
-    from algs.wise import apply_wise_to_model
     from load import load_data
 
     cfg = OmegaConf.merge(OmegaConf.load(FE_STO / 'configs/config.yaml'), OmegaConf.load(args.hparams))
+    if args.model == 'qwen':
+        from algs.wise_qwen import apply_wise_to_model
+        cfg.llms.update(cfg.edit_inputs[args.dataset])
+    else:
+        from algs.wise import apply_wise_to_model
     cfg.data = DATA[args.dataset]
     cfg.data_dir = str(SHARED_DATA)
     cfg.cache_dir = cfg.results_dir = str(args.output.resolve())
