@@ -22,7 +22,9 @@ Setup checks out the pinned AlphaEdit and FE revisions, applies the FE optional 
 
 ### Sample selection
 
-All methods edit and evaluate the same first N records of the corresponding JSON array in file order, with seed 0 and one joint edit batch. Each size starts from the original model. The ranges below use zero-based positions and exclude the upper bound.
+All methods edit and evaluate the first N records in file order with seed 0. Each size starts from the original model. The ranges below use zero-based positions and exclude the upper bound.
+
+All methods use one joint edit batch except WISE-Merge. For Table 5, `gptj-mcf-wise` and `gptj-zsre-wise` edit one record at a time, using the last 2,000 records of the same file for unrelated prompts. These jobs need no Wikipedia statistics or projections.
 
 | Benchmark | Input | Tables 1–3, 5, 7 and 9 | Figures 2 and 5 |
 | --- | --- | --- | --- |
