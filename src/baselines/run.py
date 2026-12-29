@@ -58,8 +58,6 @@ def main():
     one_layer = args.algorithm == 'OneLayer'
     if args.algorithm == 'MEMIT' and args.model == 'gptj':
         parser.error('For GPT-J, choose OneLayer or EAMET.')
-    if one_layer and args.model not in ('gpt2', 'gptj'):
-        parser.error('OneLayer supports GPT2-XL and GPT-J.')
     path = Path(args.hparams).resolve()
     run_dir = Path(args.output).resolve()
     run_dir.mkdir(parents=True, exist_ok=False)
@@ -94,9 +92,10 @@ def main():
             module = hparams.rewrite_module_tmp.format(layer)
             stats = directory / f'{module}_{hparams.mom2_dtype}_mom2_{hparams.mom2_n_samples}.npz'
             if not stats.is_file():
-                script = f'download_stats.py {args.model}' if eamet or one_layer else f'qwen_stats.py {layer}'
-                if eamet and args.model == 'qwen':
-                    script = 'qwen_eamet_stats.py'
+                if args.model == 'qwen':
+                    script = 'qwen_eamet_stats.py' if eamet else f'qwen_stats.py {layer}'
+                else:
+                    script = f'download_stats.py {args.model}'
                 raise FileNotFoundError(f'Missing {stats}. Run src/baselines/{script} first.')
     from util import nethook
     from fe_metrics import collect_reference, evaluate_edited

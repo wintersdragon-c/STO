@@ -50,7 +50,7 @@ Run `python scripts/run.py --job ID --execute` with a job below. The [FE configu
 
 ## Prepare statistics and projections
 
-Use the precomputed second moments for [GPT2-XL MEMIT, OneLayer and EAMET](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/) and [GPT-J OneLayer and EAMET](https://memit.baulab.info/data/stats/EleutherAI_gpt-j-6B/wikipedia_stats/). For STO, FE and Qwen MEMIT, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
+Use the precomputed second moments for [GPT2-XL MEMIT, OneLayer and EAMET](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/) and [GPT-J OneLayer and EAMET](https://memit.baulab.info/data/stats/EleutherAI_gpt-j-6B/wikipedia_stats/). For STO, FE, Qwen MEMIT and Qwen OneLayer, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0
@@ -59,7 +59,7 @@ python src/baselines/download_stats.py gptj
 python scripts/prepare_wikipedia.py
 ```
 
-The following commands collect FP32 second moments from 100,000 Wikipedia samples. GPT2-XL and GPT-J use FE with BF16 model weights. The STO, FE and MEMIT collector for Qwen uses FP32 weights and links its statistics into the FE cache for reuse by both runners.
+The following commands collect FP32 second moments from 100,000 Wikipedia samples. GPT2-XL and GPT-J use FE with BF16 model weights. The Qwen collector for STO, FE, MEMIT and OneLayer uses FP32 weights and links the statistics into the FE cache. Qwen OneLayer needs only layer 8. Reuse the MEMIT statistics or run `python src/baselines/qwen_stats.py 8` in place of the loop below.
 
 ```bash
 python src/fe_stats.py gpt2 --layers 13 14 15 16 17 --cache-dir cache/fe
@@ -95,11 +95,11 @@ python scripts/run.py --job gpt2-mcf-sto
 python scripts/run.py --job gpt2-mcf-sto --gpu 0 --execute
 ```
 
-OneLayer uses the MEMIT solver on layer 17 for `gpt2-mcf-onelayer` and `gpt2-zsre-onelayer` (Table 1) and on layer 8 for `gptj-mcf-onelayer` and `gptj-zsre-onelayer` (Table 2).
+OneLayer uses the MEMIT solver on layer 17 for `gpt2-mcf-onelayer` and `gpt2-zsre-onelayer` (Table 1). It updates layer 8 for `gptj-mcf-onelayer` and `gptj-zsre-onelayer` (Table 2) and for `qwen-mcf-onelayer` and `qwen-zsre-onelayer` (Table 5).
 
 For GPT2-XL on MCF, we compared μ = 5,000, 7,500, 10,000 and 15,000 on the same 2,000 edits reported in Table 1. We chose μ = 5,000 because it gave the highest mean across the four efficacy and generalization metrics. All four settings shared the same 2,000 target vectors computed with a limit of 35 loss evaluations per target.
 
-The GPT-J runs reused 1,998 targets per dataset from the corresponding unedited model. The runner computes all targets locally.
+The GPT-J and Qwen OneLayer runs each reused 1,998 targets per dataset from the corresponding unedited model. The runner computes all targets locally. For Qwen, we collected layer 8 statistics with four concurrent forward passes and accumulated the results in sample order. The public collector processes one article at a time with the same 4,096-token limit and accumulation order.
 
 For Table 2, `gptj-mcf-eamet` and `gptj-zsre-eamet` share the [GPT-J configuration](configs/baselines/EAMET/gptj.json) with up to 24 Adam updates per target. A [GPT-J-only hook](src/patches/eamet_gptj.patch) reads `hidden_states` when Transformers passes it by keyword.
 
