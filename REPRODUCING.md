@@ -37,7 +37,7 @@ N takes the values 2,000, 4,000, 6,000, 8,000 and 10,000. Table 6 uses the 10,00
 
 ## Prepare statistics and projections
 
-Use the precomputed second moments for [GPT2-XL MEMIT and EAMET](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/) and [GPT-J EAMET](https://memit.baulab.info/data/stats/EleutherAI_gpt-j-6B/wikipedia_stats/). For the other paths, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
+Use the precomputed second moments for [GPT2-XL MEMIT and EAMET](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/) and [GPT-J EAMET](https://memit.baulab.info/data/stats/EleutherAI_gpt-j-6B/wikipedia_stats/). For STO, FE and Qwen MEMIT, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0
@@ -46,7 +46,7 @@ python src/baselines/download_stats.py gptj
 python scripts/prepare_wikipedia.py
 ```
 
-The following commands collect FP32 second moments from 100,000 Wikipedia samples. GPT2-XL and GPT-J use FE with BF16 model weights. The Qwen collector uses FP32 weights and links its statistics into the FE cache for reuse by both runners.
+The following commands collect FP32 second moments from 100,000 Wikipedia samples. GPT2-XL and GPT-J use FE with BF16 model weights. The STO, FE and MEMIT collector for Qwen uses FP32 weights and links its statistics into the FE cache for reuse by both runners.
 
 ```bash
 python src/fe_stats.py gpt2 --layers 13 14 15 16 17 --cache-dir cache/fe
@@ -54,6 +54,16 @@ python src/fe_stats.py gptj --layers 3 4 5 6 7 8 --cache-dir cache/fe
 for layer in 4 5 6 7 8; do
     python src/baselines/qwen_stats.py "$layer"
 done
+```
+
+For Table 2, `qwen-zsre-eamet` uses a separate [EAMET collector](https://github.com/ybdai7/EAMET-massive-editing/blob/849b858083cb2e4542919ddb994a49bbd7ecadba/rome/layer_stats.py) with BF16 model weights and FP32 second moments. It samples 100,000 articles from Wikipedia 20200501.en with seed 1 and a 200-token limit for layers 3 and 4.
+
+```bash
+mkdir -p data/wikipedia-20200501.en
+curl -fL -C - -o data/wikipedia-20200501.en/wikipedia-train.arrow \
+    https://huggingface.co/datasets/SamuelYang/wikipedia_20200501.en/resolve/f8ad15cc0cd358256733bf541c06f7571c894a20/wikipedia-train.arrow
+CUDA_VISIBLE_DEVICES=0 python src/baselines/qwen_eamet_stats.py
+python scripts/run.py --job qwen-zsre-eamet --gpu 0 --execute
 ```
 
 For AlphaEdit and AlphaEdit + STO, prepare the projection after collecting the corresponding model's statistics. Replace `gpt2` with `qwen` or `gptj` as needed.

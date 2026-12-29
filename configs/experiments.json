@@ -160,6 +160,23 @@
       "require_all_layer_updates": true
     },
     {
+      "id": "qwen-zsre-eamet",
+      "table": 2,
+      "model": "qwen",
+      "model_id": "Qwen/Qwen2.5-7B-Instruct",
+      "dataset": "zsre",
+      "method": "EAMET",
+      "target_loss_threshold": 0.01,
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/EAMET/qwen.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
+    },
+    {
       "id": "qwen-zsre-wise",
       "table": 2,
       "model": "qwen",
@@ -605,6 +622,14 @@
       "STO": "20220301.en",
       "MEMIT": "20220301.en",
       "FE": "20220301.en",
+      "EAMET": "20200501.en",
+      "EAMET_statistics": {
+        "statistics_model_dtype": "bfloat16",
+        "statistics_dtype": "float32",
+        "max_sequence_length": 200,
+        "batch_size": 200,
+        "sampler_seed": 1
+      },
       "statistics_model_dtype": "float32",
       "statistics_dtype": "float32",
       "max_sequence_length": 4096

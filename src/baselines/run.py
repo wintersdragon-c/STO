@@ -55,8 +55,6 @@ def main():
     parser.add_argument('--require-all-layer-updates', action='store_true')
     args = parser.parse_args()
     eamet = args.algorithm == 'EAMET'
-    if eamet and args.model == 'qwen':
-        parser.error('EAMET configurations are available for GPT2-XL and GPT-J.')
     if not eamet and args.model == 'gptj':
         parser.error('This GPT-J entry point requires EAMET.')
     path = Path(args.hparams).resolve()
@@ -92,6 +90,8 @@ def main():
             stats = directory / f'{module}_{hparams.mom2_dtype}_mom2_{hparams.mom2_n_samples}.npz'
             if not stats.is_file():
                 script = f'download_stats.py {args.model}' if eamet else f'qwen_stats.py {layer}'
+                if eamet and args.model == 'qwen':
+                    script = 'qwen_eamet_stats.py'
                 raise FileNotFoundError(f'Missing {stats}. Run src/baselines/{script} first.')
     from util import nethook
     from fe_metrics import collect_reference, evaluate_edited
@@ -120,8 +120,8 @@ def main():
         'solve': 'EAMET with CPU float64 inverse' if eamet else 'official GPU float64 MEMIT',
     }
     if eamet:
-        assert model.config.model_type == args.model
-        protocol.update(init_policy='threshold100' if args.model == 'gptj' else 'normalized_target',
+        assert model.config.model_type == ('qwen2' if args.model == 'qwen' else args.model)
+        protocol.update(init_policy='normalized_target' if args.model == 'gpt2' else 'threshold100',
                         diagnostic_transpose=args.model == 'gpt2')
     write_json(run_dir / 'protocol.json', protocol)
     print('MODEL_LOADED', identity, model.dtype, 'N', len(records), flush=True)
