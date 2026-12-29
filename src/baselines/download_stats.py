@@ -26,6 +26,11 @@ def download(item):
         count = int(stat['mom2.count'])
         assert matrix.shape == (dimension, dimension) and count > 0
         assert np.isfinite(matrix).all()
+    if local_model == 'EleutherAI_gpt-j-6B' and layer == 8:
+        alias = path.parents[2] / 'gpt-j-6B' / 'wikipedia_stats' / name
+        alias.parent.mkdir(parents=True, exist_ok=True)
+        if not alias.exists():
+            alias.hardlink_to(path)
     evidence = {'url': url, 'file': str(path), 'bytes': path.stat().st_size, 'shape': [dimension, dimension], 'count': count, 'asset': 'official precomputed MEMIT Wikipedia100K float32 second moment'}
     print('OFFICIAL_STAT_READY', json.dumps(evidence), flush=True)
     return evidence

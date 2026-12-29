@@ -46,7 +46,7 @@ def bind_host(run_dir, host):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('model', choices=MODELS)
-    parser.add_argument('algorithm', choices=['MEMIT', 'EAMET'])
+    parser.add_argument('algorithm', choices=['MEMIT', 'OneLayer', 'EAMET'])
     parser.add_argument('dataset', choices=DATA)
     parser.add_argument('--n', type=int, default=2000)
     parser.add_argument('--output', required=True)
@@ -55,8 +55,11 @@ def main():
     parser.add_argument('--require-all-layer-updates', action='store_true')
     args = parser.parse_args()
     eamet = args.algorithm == 'EAMET'
-    if not eamet and args.model == 'gptj':
-        parser.error('This GPT-J entry point requires EAMET.')
+    one_layer = args.algorithm == 'OneLayer'
+    if args.algorithm == 'MEMIT' and args.model == 'gptj':
+        parser.error('For GPT-J, choose OneLayer or EAMET.')
+    if one_layer and not (args.model == 'gptj' or (args.model == 'gpt2' and args.dataset == 'zsre')):
+        parser.error('OneLayer supports GPT2-XL on zsRE and GPT-J on both datasets.')
     path = Path(args.hparams).resolve()
     run_dir = Path(args.output).resolve()
     run_dir.mkdir(parents=True, exist_ok=False)
@@ -81,7 +84,9 @@ def main():
         from memit.memit_hparams import MEMITHyperParams
         from memit.memit_main import apply_memit_to_model
         hparams = MEMITHyperParams.from_json(path)
-    if args.model == 'qwen' or eamet:
+    if one_layer and hparams.layers != [17 if args.model == 'gpt2' else 8]:
+        parser.error('OneLayer edits only the final decisive layer.')
+    if args.model == 'qwen' or eamet or one_layer:
         from util.globals import STATS_DIR
         stats_name = identity.replace('/', '_') if eamet else identity.split('/')[-1]
         directory = STATS_DIR / stats_name / 'wikipedia_stats'
@@ -89,7 +94,7 @@ def main():
             module = hparams.rewrite_module_tmp.format(layer)
             stats = directory / f'{module}_{hparams.mom2_dtype}_mom2_{hparams.mom2_n_samples}.npz'
             if not stats.is_file():
-                script = f'download_stats.py {args.model}' if eamet else f'qwen_stats.py {layer}'
+                script = f'download_stats.py {args.model}' if eamet or one_layer else f'qwen_stats.py {layer}'
                 if eamet and args.model == 'qwen':
                     script = 'qwen_eamet_stats.py'
                 raise FileNotFoundError(f'Missing {stats}. Run src/baselines/{script} first.')

@@ -79,6 +79,22 @@
       "require_all_layer_updates": true
     },
     {
+      "id": "gpt2-zsre-onelayer",
+      "table": 1,
+      "model": "gpt2",
+      "model_id": "gpt2-xl",
+      "dataset": "zsre",
+      "method": "OneLayer",
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/OneLayer/gpt2_zsre.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
+    },
+    {
       "id": "gpt2-zsre-eamet",
       "table": 1,
       "model": "gpt2",
@@ -352,6 +368,38 @@
       "joint_batches": null,
       "hparams": "configs/baselines/FE/gptj_wise.json",
       "entrypoint": "src/baselines/wise.py"
+    },
+    {
+      "id": "gptj-mcf-onelayer",
+      "table": 5,
+      "model": "gptj",
+      "model_id": "EleutherAI/gpt-j-6B",
+      "dataset": "mcf",
+      "method": "OneLayer",
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/OneLayer/gptj.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
+    },
+    {
+      "id": "gptj-zsre-onelayer",
+      "table": 5,
+      "model": "gptj",
+      "model_id": "EleutherAI/gpt-j-6B",
+      "dataset": "zsre",
+      "method": "OneLayer",
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/OneLayer/gptj.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
     },
     {
       "id": "gptj-mcf-eamet",

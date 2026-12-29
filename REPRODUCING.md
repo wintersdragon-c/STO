@@ -37,7 +37,7 @@ N takes the values 2,000, 4,000, 6,000, 8,000 and 10,000. Table 6 uses the 10,00
 
 ## Prepare statistics and projections
 
-Use the precomputed second moments for [GPT2-XL MEMIT and EAMET](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/) and [GPT-J EAMET](https://memit.baulab.info/data/stats/EleutherAI_gpt-j-6B/wikipedia_stats/). For STO, FE and Qwen MEMIT, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
+Use the precomputed second moments for [GPT2-XL MEMIT, OneLayer and EAMET](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/) and [GPT-J OneLayer and EAMET](https://memit.baulab.info/data/stats/EleutherAI_gpt-j-6B/wikipedia_stats/). For STO, FE and Qwen MEMIT, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0
@@ -80,6 +80,8 @@ Preview a job without `--execute`. Each execution needs a fresh output directory
 python scripts/run.py --job gpt2-mcf-sto
 python scripts/run.py --job gpt2-mcf-sto --gpu 0 --execute
 ```
+
+OneLayer uses the MEMIT solver on layer 17 for `gpt2-zsre-onelayer` (Table 1) and layer 8 for `gptj-mcf-onelayer` and `gptj-zsre-onelayer` (Table 5). The GPT-J runs reused 1,998 targets per dataset from the corresponding unedited model. The runner computes all targets locally.
 
 For Table 5, `gptj-mcf-eamet` and `gptj-zsre-eamet` share the [GPT-J configuration](configs/baselines/EAMET/gptj.json) with up to 24 Adam updates per target. A [GPT-J-only hook](src/patches/eamet_gptj.patch) reads `hidden_states` when Transformers passes it by keyword.
 

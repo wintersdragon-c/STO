@@ -52,7 +52,7 @@ def alphaedit_config(job, datasets):
 
 def command(job, output, host_only=False):
     args = [sys.executable, str(ROOT / job['entrypoint']), job['model']]
-    if job['method'] in ('MEMIT', 'EAMET'):
+    if job['method'] in ('MEMIT', 'OneLayer', 'EAMET'):
         args.append(job['method'])
     args.extend([job['dataset'], '--n', str(job['num_candidates'])])
     if 'host' in job:
