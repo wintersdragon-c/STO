@@ -51,7 +51,7 @@ def main():
     parser.add_argument('--n', type=int, default=2000)
     parser.add_argument('--output', required=True)
     parser.add_argument('--hparams', required=True, help='Baseline hyperparameter JSON.')
-    parser.add_argument('--dtype', default='bfloat16', choices=['bfloat16'])
+    parser.add_argument('--dtype', default='bfloat16', choices=['bfloat16', 'float32'])
     parser.add_argument('--require-all-layer-updates', action='store_true')
     args = parser.parse_args()
     eamet = args.algorithm == 'EAMET'

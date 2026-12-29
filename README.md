@@ -4,7 +4,7 @@ See the [reproduction guide](REPRODUCING.md) for model paths, data selection, ca
 
 ## Tables 1–3 and 5–9, Figures 2 and 5
 
-- [`configs/experiments.json`](configs/experiments.json) lists the MCF and zsRE runs and sets the model precision to BF16 for GPT2-XL, Qwen2.5-7B-Instruct and GPT-J-6B. Table 5 uses the first 2,000 records of each dataset for both editing and evaluation.
+- [`configs/experiments.json`](configs/experiments.json) lists the MCF and zsRE runs for GPT2-XL, Qwen2.5-7B-Instruct and GPT-J-6B. Table 5 uses the first 2,000 records of each dataset for both editing and evaluation.
 - [`configs/scaling.json`](configs/scaling.json) covers Figure 2 (zsRE, Table 1 settings) and Figure 5 (MCF, STO with early stopping). Table 6 reports the 10,000-edit results from both figures. [`plot_scaling.py`](scripts/plot_scaling.py) reads `outputs/<job-id>/eight-metrics.json` for each run.
 - [`configs/sto/`](configs/sto/) holds the solver settings. [`configs/baselines/`](configs/baselines/) holds the [MEMIT](configs/baselines/MEMIT/), [EAMET](configs/baselines/EAMET/) and [FE](configs/baselines/FE/) hyperparameters.
 - Table 8 lists `layers`, `solver_l1_layer_scales` and base λ₁ (`solver_l1_lambda`) from the STO configurations for Tables 1, 2 and 5. The paper reports λ₁ in units of 10⁻⁴.

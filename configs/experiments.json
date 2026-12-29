@@ -144,6 +144,22 @@
       "entrypoint": "src/baselines/wise.py"
     },
     {
+      "id": "qwen-zsre-memit",
+      "table": 2,
+      "model": "qwen",
+      "model_id": "Qwen/Qwen2.5-7B-Instruct",
+      "dataset": "zsre",
+      "method": "MEMIT",
+      "dtype": "float32",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/MEMIT/qwen.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
+    },
+    {
       "id": "qwen-zsre-wise",
       "table": 2,
       "model": "qwen",

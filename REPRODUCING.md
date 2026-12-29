@@ -72,7 +72,7 @@ python scripts/run.py --job gpt2-mcf-sto --gpu 0 --execute
 
 For Table 1, `gpt2-mcf-eamet` and `gpt2-zsre-eamet` use the same [GPT2-XL configuration](configs/baselines/EAMET/gpt2.json). Setup applies the [GPT2-XL patch](src/patches/eamet_gpt2.patch) to initialize every residual along the target direction at the key norm and transpose the Conv1D update for two diagnostic norms. The [EAMET optimization loop](https://github.com/ybdai7/EAMET-massive-editing/blob/849b858083cb2e4542919ddb994a49bbd7ecadba/eamet/compute_z.py#L271-L319) stops below a loss of 0.01 or after 19 Adam updates.
 
-The job's `dtype` selects BF16 model weights. STO recomputes the target after each layer update. At zero-based position i among L edited layers, the penalty coefficient is `solver_l1_lambda * solver_l1_layer_scales[i]`. The fraction of the residual written is `layer_update_scales[i] / (L - i)`, with a numerator of 1 when no update scales are set. Table 9 varies only the base penalty coefficient.
+STO recomputes the target after each layer update. At zero-based position i among L edited layers, the penalty coefficient is `solver_l1_lambda * solver_l1_layer_scales[i]`. The fraction of the residual written is `layer_update_scales[i] / (L - i)`, with a numerator of 1 when no update scales are set. Table 9 varies only the base penalty coefficient.
 
 For Tables 3 and 7, use the matching baseline job or pass `--host-only` to the combination job. Both select the same baseline output directory. Compute each difference from unrounded metrics, multiplying by 100 for all metrics except KL.
 
