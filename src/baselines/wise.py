@@ -14,13 +14,16 @@ from fe_metrics import collect_reference, evaluate_edited
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('model', choices=['gptj', 'qwen'])
+    parser.add_argument('model', choices=['gpt2', 'gptj', 'qwen'])
     parser.add_argument('dataset', choices=DATA)
+    parser.add_argument('--variant')
     parser.add_argument('--hparams', type=Path, required=True)
     parser.add_argument('--n', type=int, default=2000)
     parser.add_argument('--dtype', choices=['bfloat16'], default='bfloat16')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    if args.variant and args.model != 'gpt2':
+        parser.error('--variant applies only to GPT2-XL')
 
     setup()
     torch.backends.cudnn.deterministic = True
@@ -28,9 +31,19 @@ def main():
     from load import load_data
 
     cfg = OmegaConf.merge(OmegaConf.load(FE_STO / 'configs/config.yaml'), OmegaConf.load(args.hparams))
+    aligned_positions = False
+    if args.model == 'gpt2':
+        if not args.variant or args.variant not in cfg.variants:
+            parser.error(f'Choose a GPT2-XL --variant from {list(cfg.variants)}')
+        variant = cfg.variants[args.variant]
+        aligned_positions = variant.aligned_positions
+        cfg.llms.inner_params = variant.inner_params
+        cfg.llms.merge_freq = variant.merge_freq
     if args.model == 'qwen':
         from algs.wise_qwen import apply_wise_to_model
         cfg.llms.update(cfg.edit_inputs[args.dataset])
+    elif aligned_positions:
+        from algs.wise_gpt2 import apply_wise_to_model
     else:
         from algs.wise import apply_wise_to_model
     cfg.data = DATA[args.dataset]

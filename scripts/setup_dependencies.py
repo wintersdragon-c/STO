@@ -31,15 +31,16 @@ def main():
     if not sequential.exists():
         shutil.copytree(alphaedit / 'AlphaEdit', sequential, ignore=shutil.ignore_patterns('__pycache__'))
     fe = vendor / 'FE'
-    wise = fe / 'algs/wise_qwen'
-    if not wise.exists():
-        shutil.copytree(fe / 'algs/wise', wise, ignore=shutil.ignore_patterns('__pycache__'))
+    for model in ('qwen', 'gpt2'):
+        wise = fe / f'algs/wise_{model}'
+        if not wise.exists():
+            shutil.copytree(fe / 'algs/wise', wise, ignore=shutil.ignore_patterns('__pycache__'))
     eamet = vendor / 'EAMET'
     gptj_util = eamet / 'gptj_only/util'
     if not gptj_util.exists():
         shutil.copytree(eamet / 'util', gptj_util, ignore=shutil.ignore_patterns('__pycache__'))
     for repo, name in ((alphaedit, 'alphaedit_sequential.patch'),
-                       (fe, 'fe_optional_import.patch'), (fe, 'wise_qwen.patch'),
+                       (fe, 'fe_optional_import.patch'), (fe, 'wise_qwen.patch'), (fe, 'wise_gpt2.patch'),
                        (eamet, 'eamet_gpt2.patch'), (eamet, 'eamet_gptj.patch')):
         apply = ['git', '-C', str(repo), 'apply', '--unidiff-zero']
         patch = ROOT / 'src/patches' / name

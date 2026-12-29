@@ -75,6 +75,8 @@ def command(job, output, host_only=False):
     if job['method'] in ('MEMIT', 'OneLayer', 'EAMET'):
         args.append(job['method'])
     args.extend([job['dataset'], '--n', str(job['num_candidates'])])
+    if 'wise_variant' in job:
+        args.extend(['--variant', job['wise_variant']])
     if 'host' in job:
         args.extend(['--host', job['host']])
     if host_only or job.get('host_only'):

@@ -18,22 +18,35 @@ python scripts/setup_dependencies.py
 python scripts/run.py --list
 ```
 
-Setup checks out the pinned AlphaEdit, EAMET and FE revisions, applies the FE optional import patch, prepares a separate [Qwen WISE implementation](src/patches/wise_qwen.patch) from FE and copies the two [FE data files](https://github.com/jugechengzi/FE/tree/4de0dbaa7810ee3416eae5039f52395103db8c0f/data) into `data/`.
+Setup checks out the pinned AlphaEdit, EAMET and FE revisions, applies the FE optional import patch, prepares separate WISE implementations for [GPT2-XL](src/patches/wise_gpt2.patch) and [Qwen](src/patches/wise_qwen.patch) and copies the two [FE data files](https://github.com/jugechengzi/FE/tree/4de0dbaa7810ee3416eae5039f52395103db8c0f/data) into `data/`.
 
 ### Sample selection
 
 All methods edit and evaluate the first N records in file order. Jobs use seed 0 except for [sequential AlphaEdit](#sequential-alphaedit-in-table-3). Each size starts from the original model. The ranges below use zero-based positions and exclude the upper bound.
 
-All methods use one joint edit batch except WISE-Merge and sequential AlphaEdit. The Table 2 jobs (`gptj-mcf-wise`, `gptj-zsre-wise`) and Table 5 jobs (`qwen-mcf-wise`, `qwen-zsre-wise`) edit one record at a time, using the last 2,000 records of the same file for unrelated prompts. These jobs need no Wikipedia statistics or projections.
+All methods use one joint edit batch except WISE-Merge and sequential AlphaEdit. WISE-Merge edits one record at a time, using the last 2,000 records of the same file for unrelated prompts. This applies to [GPT2-XL](#wise-merge-on-gpt2-xl) (Tables 1 and 10), GPT-J (`gptj-mcf-wise`, `gptj-zsre-wise`, Table 2) and Qwen (`qwen-mcf-wise`, `qwen-zsre-wise`, Table 5). These jobs need no Wikipedia statistics or projections.
 
 Both [Qwen jobs](configs/baselines/FE/qwen_wise.json) reuse the frozen output of layer 22 within each edit and compute the training loss in WISE. MCF uses plain prompts and masks labels up to the target suffix. zsRE retains FE’s chat template and label mask. Both use the same FE evaluation as the other methods.
 
-| Benchmark | FE input | Tables 1–3, 5, 7 and 9 | Figures 2 and 5 |
+| Benchmark | FE input | Tables 1–3, 5, 7, 9 and 10 | Figures 2 and 5 |
 | --- | --- | --- | --- |
 | [MCF](https://memit.baulab.info/) | `multi_counterfact_20877.json` | `[0, 2000)` | Figure 5, `[0, N)` |
 | [zsRE](https://nlp.cs.washington.edu/zeroshot/) | `zsre_mend_eval_19086.json` | `[0, 2000)` | Figure 2, `[0, N)` |
 
 N takes the values 2,000, 4,000, 6,000, 8,000 and 10,000. Table 6 uses the 10,000-edit endpoints. Table 8 summarizes the main STO configurations. The runners write the selected records to the local job directory.
+
+### WISE-Merge on GPT2-XL
+
+Run `python scripts/run.py --job ID --execute` with a job below. The [FE configuration](https://github.com/jugechengzi/FE/blob/4de0dbaa7810ee3416eae5039f52395103db8c0f/configs/llms/gpt2-xl.yaml#L3-L33) edits `mlp.c_fc.weight` in layer 8 (zero-based). Our [aligned variants](configs/baselines/FE/gpt2_wise.json) number non-padding tokens from zero during editing. All jobs save weights every 500 edits, use `act_ratio = 0.8` and evaluate the final model with the same FE scorer.
+
+| Table | Job ID | Positions | Layer | Edits per TIES merge |
+| --- | --- | --- | ---: | ---: |
+| 1 | `gpt2-zsre-wise` | Aligned | 8 | 1,000 |
+| 10 | `gpt2-mcf-wise-fe` | FE | 8 | 1,000 |
+| 10 | `gpt2-mcf-wise-aligned` | Aligned | 8 | 1,000 |
+| 10 | `gpt2-mcf-wise-layer17` | Aligned | 17 | 1,000 |
+| 10 | `gpt2-mcf-wise-layer17-merge2000` | Aligned | 17 | 2,000 |
+| 10 | `gpt2-mcf-wise-layer20` | Aligned | 20 | 1,000 |
 
 ## Prepare statistics and projections
 
