@@ -1,0 +1,15 @@
+diff --git a/eamet/compute_z.py b/eamet/compute_z.py
+--- a/eamet/compute_z.py
++++ b/eamet/compute_z.py
+@@ -158 +158 @@
+-                    if torch.norm(target_init) < 100:
++                    if model.config.model_type == "gpt2" or torch.norm(target_init) < 100:
+diff --git a/eamet/eamet_main.py b/eamet/eamet_main.py
+--- a/eamet/eamet_main.py
++++ b/eamet/eamet_main.py
+@@ -288,2 +288,3 @@
+-        failure_norm = upd_matrix @ scaled_cov
+-        locality_norm = upd_matrix @ (layer_ks @ layer_ks.T)
++        norm_update = upd_matrix.T if model.config.model_type == "gpt2" else upd_matrix
++        failure_norm = norm_update @ scaled_cov
++        locality_norm = norm_update @ (layer_ks @ layer_ks.T)

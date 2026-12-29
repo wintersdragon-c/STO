@@ -5,6 +5,7 @@ import random
 import subprocess
 import sys
 import time
+from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 
 ROOT = Path(os.environ.get('STO_ROOT', str(Path(__file__).resolve().parents[2]))).resolve()
-HOST = Path(os.environ.get('STO_ALPHAEDIT_ROOT', str(ROOT / 'vendor/AlphaEdit'))).resolve()
+ALPHAEDIT = Path(os.environ.get('STO_ALPHAEDIT_ROOT', str(ROOT / 'vendor/AlphaEdit'))).resolve()
 FE = Path(os.environ.get('STO_FE_ROOT', str(ROOT / 'vendor/FE'))).resolve()
 SOURCE = Path(__file__).resolve().parent
 MODELS = {'gpt2': 'gpt2-xl', 'qwen': 'Qwen/Qwen2.5-7B-Instruct'}
@@ -27,8 +28,8 @@ def write_json(path, value):
     Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2))
 
 
-def bind_host(run_dir):
-    config = yaml.safe_load((HOST / 'globals.yml').read_text())
+def bind_host(run_dir, host):
+    config = yaml.safe_load((host / 'globals.yml').read_text())
     config.update(
         RESULTS_DIR=str(run_dir),
         DATA_DIR=os.environ.get('STO_DATA_ROOT', str(ROOT / 'data')),
@@ -38,14 +39,14 @@ def bind_host(run_dir):
     )
     (run_dir / 'globals.yml').write_text(yaml.safe_dump(config))
     os.chdir(run_dir)
-    sys.path.insert(0, str(HOST))
+    sys.path.insert(0, str(host))
     sys.path.insert(1, str(SOURCE.parent))
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('model', choices=MODELS)
-    parser.add_argument('algorithm', choices=['MEMIT'])
+    parser.add_argument('algorithm', choices=['MEMIT', 'EAMET'])
     parser.add_argument('dataset', choices=DATA)
     parser.add_argument('--n', type=int, default=2000)
     parser.add_argument('--output', required=True)
@@ -53,12 +54,18 @@ def main():
     parser.add_argument('--dtype', default='bfloat16', choices=['bfloat16'])
     parser.add_argument('--require-all-layer-updates', action='store_true')
     args = parser.parse_args()
+    eamet = args.algorithm == 'EAMET'
+    if eamet and args.model != 'gpt2':
+        parser.error('The Table 1 EAMET configuration requires GPT2-XL.')
     path = Path(args.hparams).resolve()
     run_dir = Path(args.output).resolve()
     run_dir.mkdir(parents=True, exist_ok=False)
-    bind_host(run_dir)
+    host = ROOT / 'vendor/EAMET' if eamet else ALPHAEDIT
+    bind_host(run_dir, host)
     assert (transformers.__version__, __import__('scipy').__version__) == ('4.51.3', '1.13.1')
     assert torch.cuda.device_count() == 1
+    if eamet:
+        from eamet import EAMETHyperParams, apply_eamet_to_model
     random.seed(0)
     np.random.seed(0)
     torch.manual_seed(0)
@@ -66,17 +73,21 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     identity = MODELS[args.model]
-    from memit.memit_hparams import MEMITHyperParams
-    from memit.memit_main import apply_memit_to_model
-    hparams = MEMITHyperParams.from_json(path)
-    if args.model == 'qwen':
+    if eamet:
+        hparams = EAMETHyperParams.from_json(path)
+    else:
+        from memit.memit_hparams import MEMITHyperParams
+        from memit.memit_main import apply_memit_to_model
+        hparams = MEMITHyperParams.from_json(path)
+    if args.model == 'qwen' or eamet:
         from util.globals import STATS_DIR
         directory = STATS_DIR / identity.split('/')[-1] / 'wikipedia_stats'
         for layer in hparams.layers:
             module = hparams.rewrite_module_tmp.format(layer)
             stats = directory / f'{module}_{hparams.mom2_dtype}_mom2_{hparams.mom2_n_samples}.npz'
             if not stats.is_file():
-                raise FileNotFoundError(f'Missing {stats}. Run src/baselines/qwen_stats.py {layer} first.')
+                script = 'download_stats.py' if eamet else f'qwen_stats.py {layer}'
+                raise FileNotFoundError(f'Missing {stats}. Run src/baselines/{script} first.')
     from util import nethook
     from fe_metrics import collect_reference, evaluate_edited
     data_path = Path(os.environ.get('STO_DATA_ROOT', str(ROOT / 'data'))) / f'{DATA[args.dataset]}.json'
@@ -97,15 +108,20 @@ def main():
         'record_count': len(records), 'num_edits': len(records), 'joint_batches': 1,
         'hparams': asdict(hparams), 'cuda_visible_devices': os.environ['CUDA_VISIBLE_DEVICES'],
         'gpu': torch.cuda.get_device_name(0),
-        'host_commit': subprocess.check_output(['git', '-C', str(HOST), 'rev-parse', 'HEAD'], text=True).strip(),
+        'host_commit': subprocess.check_output(['git', '-C', str(host), 'rev-parse', 'HEAD'], text=True).strip(),
         'fe_commit': subprocess.check_output(['git', '-C', str(FE), 'rev-parse', 'HEAD'], text=True).strip(),
         'torch': torch.__version__, 'transformers': transformers.__version__,
         'locality': 'FE official first-answer-token pre||post and top-k overlap',
-        'solve': 'official GPU float64 MEMIT',
+        'solve': 'EAMET with CPU float64 inverse' if eamet else 'official GPU float64 MEMIT',
     }
+    if eamet:
+        assert model.config.model_type == 'gpt2'
+        protocol.update(init_policy='normalized_target', diagnostic_transpose=True)
     write_json(run_dir / 'protocol.json', protocol)
     print('MODEL_LOADED', identity, model.dtype, 'N', len(records), flush=True)
-    reference = collect_reference(model, tok, records, DATA[args.dataset], FE)
+    eval_context = torch.no_grad if eamet else nullcontext
+    with eval_context():
+        reference = collect_reference(model, tok, records, DATA[args.dataset], FE)
     requests = [
         {'case_id': item['case_id'], 'subject': item['subject'], 'prompt': item['prompt'],
          'target_new': {'str': item['target_new']}, 'target_true': {'str': item['target_true']}}
@@ -114,10 +130,17 @@ def main():
     names = [f'{hparams.rewrite_module_tmp.format(layer)}.weight' for layer in hparams.layers]
     original = {name: nethook.get_parameter(model, name).detach().cpu().float().clone() for name in names}
     started = time.time()
-    model, _ = apply_memit_to_model(
-        model, tok, requests, hparams,
-        cache_template=str(run_dir / 'z-cache/layer_{}_clamp_{}_case_{}.npz'),
-    )
+    if eamet:
+        model, _ = apply_eamet_to_model(
+            model, tok, requests, hparams, return_orig_weights=True,
+            cache_template=str(run_dir / 'z-cache/lr{}_layer{}_case{}.npz'),
+        )
+        torch.cuda.synchronize()
+    else:
+        model, _ = apply_memit_to_model(
+            model, tok, requests, hparams,
+            cache_template=str(run_dir / 'z-cache/layer_{}_clamp_{}_case_{}.npz'),
+        )
     edit_seconds = time.time() - started
     saved = {name: nethook.get_parameter(model, name).detach().cpu().float().clone() for name in names}
     changes = {name: torch.linalg.vector_norm(saved[name] - original[name]).item() for name in names}
@@ -129,7 +152,8 @@ def main():
     del original, saved
     model.eval()
     print('EDIT_COMPLETE', args.algorithm, edit_seconds, changes, flush=True)
-    metrics = evaluate_edited(model, tok, records, DATA[args.dataset], FE, reference, run_dir)
+    with eval_context():
+        metrics = evaluate_edited(model, tok, records, DATA[args.dataset], FE, reference, run_dir)
     assert len(metrics) == 8 and all(np.isfinite(value) for value in metrics.values())
     write_json(run_dir / 'completion.json', {'status': 'completed', 'record_count': len(records), 'edit_seconds': edit_seconds, 'max_cuda_allocated_bytes': torch.cuda.max_memory_allocated(), 'metrics': metrics})
     print('FE_EIGHT_COMPLETE', json.dumps(metrics), flush=True)

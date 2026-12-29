@@ -9,3 +9,5 @@ omegaconf==2.3.0
 PyYAML==6.0.2
 tqdm==4.67.1
 matplotlib==3.10.1
+scikit-learn==1.6.1
+Random-Word==1.0.13

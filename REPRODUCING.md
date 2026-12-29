@@ -18,7 +18,7 @@ python scripts/setup_dependencies.py
 python scripts/run.py --list
 ```
 
-Setup checks out the pinned AlphaEdit and FE revisions, applies the FE optional import patch, prepares a separate [Qwen WISE implementation](src/patches/wise_qwen.patch) from FE and copies the two [FE data files](https://github.com/jugechengzi/FE/tree/4de0dbaa7810ee3416eae5039f52395103db8c0f/data) into `data/`.
+Setup checks out the pinned AlphaEdit, EAMET and FE revisions, applies the FE optional import patch, prepares a separate [Qwen WISE implementation](src/patches/wise_qwen.patch) from FE and copies the two [FE data files](https://github.com/jugechengzi/FE/tree/4de0dbaa7810ee3416eae5039f52395103db8c0f/data) into `data/`.
 
 ### Sample selection
 
@@ -37,7 +37,7 @@ N takes the values 2,000, 4,000, 6,000, 8,000 and 10,000. Table 6 uses the 10,00
 
 ## Prepare statistics and projections
 
-For GPT2-XL MEMIT, download the [precomputed second moments](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/). For the other paths, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
+For GPT2-XL MEMIT and EAMET, download the [precomputed second moments](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/). For the other paths, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0
@@ -70,6 +70,8 @@ python scripts/run.py --job gpt2-mcf-sto
 python scripts/run.py --job gpt2-mcf-sto --gpu 0 --execute
 ```
 
+For Table 1, `gpt2-mcf-eamet` and `gpt2-zsre-eamet` use the same [GPT2-XL configuration](configs/baselines/EAMET/gpt2.json). Setup applies the [GPT2-XL patch](src/patches/eamet_gpt2.patch) to initialize every residual along the target direction at the key norm and transpose the Conv1D update for two diagnostic norms. The [EAMET optimization loop](https://github.com/ybdai7/EAMET-massive-editing/blob/849b858083cb2e4542919ddb994a49bbd7ecadba/eamet/compute_z.py#L271-L319) stops below a loss of 0.01 or after 19 Adam updates.
+
 The job's `dtype` selects BF16 model weights. STO recomputes the target after each layer update. At zero-based position i among L edited layers, the penalty coefficient is `solver_l1_lambda * solver_l1_layer_scales[i]`. The fraction of the residual written is `layer_update_scales[i] / (L - i)`, with a numerator of 1 when no update scales are set. Table 9 varies only the base penalty coefficient.
 
 For Tables 3 and 7, use the matching baseline job or pass `--host-only` to the combination job. Both select the same baseline output directory. Compute each difference from unrounded metrics, multiplying by 100 for all metrics except KL.
@@ -78,7 +80,7 @@ For each figure, run the 15 jobs with the corresponding `figure2-` or `figure5-`
 
 ## Resource estimates
 
-The experiments used NVIDIA H20 GPUs with 96 GB of memory. Approximate editing times and peak PyTorch allocations for representative STO runs are shown below. Editing times exclude model loading, statistics collection and evaluation. Peak allocations cover the job through evaluation and exclude memory outside the PyTorch allocator.
+The GPT2-XL EAMET runs used an NVIDIA A800 with 80 GB of memory. The STO runs below used NVIDIA H20 GPUs with 96 GB of memory. Approximate editing times and peak PyTorch allocations for representative STO runs are shown below. Editing times exclude model loading, statistics collection and evaluation. Peak allocations cover the job through evaluation and exclude memory outside the PyTorch allocator.
 
 | Model | Dataset | Edits | Editing time | Peak allocated |
 | --- | --- | ---: | ---: | ---: |
@@ -89,4 +91,4 @@ The experiments used NVIDIA H20 GPUs with 96 GB of memory. Approximate editing t
 
 ## Upstream terms
 
-See the [AlphaEdit license](https://github.com/jianghoucheng/AlphaEdit/blob/b84624f44dfe8fc6cd9e41df916c44124a0c46dc/LICENSE) and [EasyEdit license](https://github.com/zjunlp/EasyEdit/blob/5bb37e7ae545c4f3409e6f009fb7f2858954f170/LICENSE). The [pinned FE revision](https://github.com/jugechengzi/FE/tree/4de0dbaa7810ee3416eae5039f52395103db8c0f) has no top-level license file. Consult the upstream maintainers for permissions and the linked model and dataset pages for their respective terms.
+See the [AlphaEdit license](https://github.com/jianghoucheng/AlphaEdit/blob/b84624f44dfe8fc6cd9e41df916c44124a0c46dc/LICENSE), [EAMET license](https://github.com/ybdai7/EAMET-massive-editing/blob/849b858083cb2e4542919ddb994a49bbd7ecadba/LICENSE) and [EasyEdit license](https://github.com/zjunlp/EasyEdit/blob/5bb37e7ae545c4f3409e6f009fb7f2858954f170/LICENSE). The [pinned FE revision](https://github.com/jugechengzi/FE/tree/4de0dbaa7810ee3416eae5039f52395103db8c0f) has no top-level license file. Consult the upstream maintainers for permissions and the linked model and dataset pages for their respective terms.

@@ -31,6 +31,23 @@
       "require_all_layer_updates": true
     },
     {
+      "id": "gpt2-mcf-eamet",
+      "table": 1,
+      "model": "gpt2",
+      "model_id": "gpt2-xl",
+      "dataset": "mcf",
+      "method": "EAMET",
+      "target_loss_threshold": 0.01,
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/EAMET/gpt2.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
+    },
+    {
       "id": "gpt2-mcf-sto",
       "table": 1,
       "model": "gpt2",
@@ -58,6 +75,23 @@
       "edit_count": 2000,
       "evaluation_count": 2000,
       "hparams": "configs/baselines/MEMIT/gpt2.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
+    },
+    {
+      "id": "gpt2-zsre-eamet",
+      "table": 1,
+      "model": "gpt2",
+      "model_id": "gpt2-xl",
+      "dataset": "zsre",
+      "method": "EAMET",
+      "target_loss_threshold": 0.01,
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/EAMET/gpt2.json",
       "entrypoint": "src/baselines/run.py",
       "require_all_layer_updates": true
     },
@@ -514,6 +548,7 @@
     "gpt2": {
       "STO": "20220301.en",
       "MEMIT": "20200501.en",
+      "EAMET": "20200501.en",
       "FE": "20220301.en"
     },
     "qwen": {

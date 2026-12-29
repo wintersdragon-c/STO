@@ -10,6 +10,8 @@ SOURCES = {
                   'b84624f44dfe8fc6cd9e41df916c44124a0c46dc'),
     'FE': ('https://github.com/jugechengzi/FE.git',
            '4de0dbaa7810ee3416eae5039f52395103db8c0f'),
+    'EAMET': ('https://github.com/ybdai7/EAMET-massive-editing.git',
+              '849b858083cb2e4542919ddb994a49bbd7ecadba'),
 }
 
 
@@ -28,8 +30,9 @@ def main():
     wise = fe / 'algs/wise_qwen'
     if not wise.exists():
         shutil.copytree(fe / 'algs/wise', wise, ignore=shutil.ignore_patterns('__pycache__'))
-    apply = ['git', '-C', str(fe), 'apply', '--unidiff-zero']
-    for name in ('fe_optional_import.patch', 'wise_qwen.patch'):
+    for repo, name in ((fe, 'fe_optional_import.patch'), (fe, 'wise_qwen.patch'),
+                       (vendor / 'EAMET', 'eamet_gpt2.patch')):
+        apply = ['git', '-C', str(repo), 'apply', '--unidiff-zero']
         patch = ROOT / 'src/patches' / name
         check = subprocess.run([*apply, '--reverse', '--check', str(patch)], capture_output=True)
         if check.returncode:
