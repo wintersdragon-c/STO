@@ -22,13 +22,13 @@ Setup checks out the pinned AlphaEdit, EAMET and FE revisions, applies the FE op
 
 ### Sample selection
 
-All methods edit and evaluate the first N records in file order with seed 0. Each size starts from the original model. The ranges below use zero-based positions and exclude the upper bound.
+All methods edit and evaluate the first N records in file order. Jobs use seed 0 except for [sequential AlphaEdit](#sequential-alphaedit-in-table-3). Each size starts from the original model. The ranges below use zero-based positions and exclude the upper bound.
 
-All methods use one joint edit batch except WISE-Merge. The Table 2 jobs (`gptj-mcf-wise`, `gptj-zsre-wise`) and Table 5 jobs (`qwen-mcf-wise`, `qwen-zsre-wise`) edit one record at a time, using the last 2,000 records of the same file for unrelated prompts. These jobs need no Wikipedia statistics or projections.
+All methods use one joint edit batch except WISE-Merge and sequential AlphaEdit. The Table 2 jobs (`gptj-mcf-wise`, `gptj-zsre-wise`) and Table 5 jobs (`qwen-mcf-wise`, `qwen-zsre-wise`) edit one record at a time, using the last 2,000 records of the same file for unrelated prompts. These jobs need no Wikipedia statistics or projections.
 
 Both [Qwen jobs](configs/baselines/FE/qwen_wise.json) reuse the frozen output of layer 22 within each edit and compute the training loss in WISE. MCF uses plain prompts and masks labels up to the target suffix. zsRE retains FE’s chat template and label mask. Both use the same FE evaluation as the other methods.
 
-| Benchmark | Input | Tables 1–3, 5, 7 and 9 | Figures 2 and 5 |
+| Benchmark | FE input | Tables 1–3, 5, 7 and 9 | Figures 2 and 5 |
 | --- | --- | --- | --- |
 | [MCF](https://memit.baulab.info/) | `multi_counterfact_20877.json` | `[0, 2000)` | Figure 5, `[0, N)` |
 | [zsRE](https://nlp.cs.washington.edu/zeroshot/) | `zsre_mend_eval_19086.json` | `[0, 2000)` | Figure 2, `[0, N)` |
@@ -67,7 +67,7 @@ python scripts/run.py --job qwen-mcf-eamet --gpu 0 --execute
 python scripts/run.py --job qwen-zsre-eamet --gpu 0 --execute
 ```
 
-For AlphaEdit and AlphaEdit + STO, prepare the projection after collecting the corresponding model's statistics. Replace `gpt2` with `qwen` or `gptj` as needed.
+For single-batch AlphaEdit and AlphaEdit + STO, prepare the projection after collecting the corresponding model's statistics. Replace `gpt2` with `qwen` or `gptj` as needed.
 
 ```bash
 python src/fe_projections.py gpt2
@@ -75,7 +75,7 @@ python src/fe_projections.py gpt2
 
 ## Run and evaluate
 
-Preview a job without `--execute`. Each execution needs a fresh output directory. The runner writes all eight FE metrics to `outputs/<job-id>/eight-metrics.json` by default.
+Preview a job without `--execute`. Each execution needs a fresh output directory. The runner writes all eight metrics to `outputs/<job-id>/eight-metrics.json` by default.
 
 ```bash
 python scripts/run.py --job gpt2-mcf-sto
@@ -93,6 +93,20 @@ STO recomputes the target after each layer update. At zero-based position i amon
 For Tables 3 and 7, use the matching baseline job or pass `--host-only` to the combination job. Both select the same baseline output directory. Compute each difference from unrounded metrics, multiplying by 100 for all metrics except KL.
 
 For each figure, run the 15 jobs with the corresponding `figure2-` or `figure5-` prefix, then run `python scripts/plot_scaling.py --figure 2` or `python scripts/plot_scaling.py --figure 5`. The original GPT2-XL MEMIT runs at 2K–8K reused per-request targets from the same dataset's 10K run. The public runner computes those targets independently for each job.
+
+### Sequential AlphaEdit in Table 3
+
+The [runner](src/sequential/run.py) uses a separate [copy of AlphaEdit](src/patches/alphaedit_sequential.patch) with the [original GPT2-XL settings](configs/sequential/gpt2_alphaedit.json). Rerun `python scripts/setup_dependencies.py` after upgrading. The AlphaEdit loaders fetch [MCF](https://memit.baulab.info/data/dsets/multi_counterfact.json) and [zsRE](https://memit.baulab.info/data/dsets/zsre_mend_eval.json) into `data/` if missing. The runner uses the default model dtype and sets no seed. It constructs the projections from the GPT2-XL statistics and carries the edited weights and key history across ten rounds of 200 requests.
+
+```bash
+python src/baselines/download_stats.py gpt2
+python scripts/run.py --job gpt2-mcf-sequential-alphaedit --execute
+python scripts/run.py --job gpt2-mcf-sequential-alphaedit-sto --execute
+python scripts/run.py --job gpt2-zsre-sequential-alphaedit --execute
+python scripts/run.py --job gpt2-zsre-sequential-alphaedit-sto --execute
+```
+
+STO reoptimizes targets at each layer with base λ₁ = 0.0003 and the multipliers in the [MCF](configs/sequential/gpt2_mcf_sto.json) and [zsRE](configs/sequential/gpt2_zsre_sto.json) configurations. All 2,000 requests are scored after the last round. Accuracy measures teacher-forced token matches. On zsRE, editing targets `answers[0]` and success compares it with the end-of-text token. Specificity averages over neighborhood prompts with a batch size of 32 and FP16 storage of pre-edit log probabilities.
 
 ## Resource estimates
 

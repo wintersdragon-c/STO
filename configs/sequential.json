@@ -1,0 +1,22 @@
+{
+  "table": 3,
+  "model": "gpt2",
+  "dataset_size_limit": 2000,
+  "num_edits": 200,
+  "locality_batch_size": 32,
+  "environment": {
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "TORCH_DEVICE_BACKEND_AUTOLOAD": "0",
+    "TOKENIZERS_PARALLELISM": "false",
+    "OMP_NUM_THREADS": "6",
+    "RAYON_NUM_THREADS": "6",
+    "MKL_NUM_THREADS": "6",
+    "OPENBLAS_NUM_THREADS": "6"
+  },
+  "alphaedit_hparams": "configs/sequential/gpt2_alphaedit.json",
+  "sto_hparams": {
+    "mcf": "configs/sequential/gpt2_mcf_sto.json",
+    "zsre": "configs/sequential/gpt2_zsre_sto.json"
+  }
+}

@@ -39,6 +39,19 @@ def scaling_jobs():
                 }
 
 
+def sequential_jobs():
+    config = json.loads((ROOT / 'configs/sequential.json').read_text())
+    for dataset, hparams in config['sto_hparams'].items():
+        name = f"{config['model']}-{dataset}-sequential-alphaedit"
+        for method in ('AlphaEdit', 'STO'):
+            yield {
+                'id': name if method == 'AlphaEdit' else name + '-sto',
+                'method': method, 'host': 'alphaedit', 'dataset': dataset,
+                'hparams': config['alphaedit_hparams'] if method == 'AlphaEdit' else hparams,
+                'entrypoint': 'src/sequential/run.py', 'sequential': config,
+            }
+
+
 def alphaedit_config(job, datasets):
     cfg = json.loads((ROOT / job['hparams']).read_text())
     cfg['algs'] = cfg.pop('editors')['AlphaEdit']['algs']
@@ -51,6 +64,13 @@ def alphaedit_config(job, datasets):
 
 
 def command(job, output, host_only=False):
+    if 'sequential' in job:
+        config = job['sequential']
+        hparams = config['alphaedit_hparams'] if host_only else job['hparams']
+        return [sys.executable, str(ROOT / job['entrypoint']), job['dataset'],
+                '--n', str(config['dataset_size_limit']), '--edits-per-round', str(config['num_edits']),
+                '--locality-batch-size', str(config['locality_batch_size']),
+                '--hparams', str(ROOT / hparams), '--output', str(output)]
     args = [sys.executable, str(ROOT / job['entrypoint']), job['model']]
     if job['method'] in ('MEMIT', 'OneLayer', 'EAMET'):
         args.append(job['method'])
@@ -69,7 +89,7 @@ def command(job, output, host_only=False):
 
 def main():
     manifest = json.loads((ROOT / 'configs/experiments.json').read_text())
-    jobs = manifest['experiments'] + list(fe_baseline_jobs(manifest)) + list(scaling_jobs())
+    jobs = manifest['experiments'] + list(fe_baseline_jobs(manifest)) + list(scaling_jobs()) + list(sequential_jobs())
     parser = argparse.ArgumentParser(description='Preview configurations or run edits.')
     parser.add_argument('--list', action='store_true')
     parser.add_argument('--job', choices=[job['id'] for job in jobs])
@@ -92,7 +112,8 @@ def main():
     name = job['id'].removesuffix('-sto') if args.host_only else job['id']
     output = (args.output or ROOT / 'outputs' / name).resolve()
     cmd = command(job, output, args.host_only)
-    preview = 'CUDA_VISIBLE_DEVICES=' + shlex.quote(args.gpu) + ' ' + shlex.join(cmd)
+    environment = dict(CUDA_VISIBLE_DEVICES=args.gpu, **job.get('sequential', {}).get('environment', {}))
+    preview = ' '.join(f'{key}={shlex.quote(value)}' for key, value in environment.items()) + ' ' + shlex.join(cmd)
     if not args.execute and job['method'] == 'AlphaEdit' and 'size_fields' in job:
         print(json.dumps({'entrypoint': manifest['fe_baselines']['entrypoints']['AlphaEdit'],
                           'cfg': alphaedit_config(job, manifest['datasets']), 'command': preview,
@@ -102,7 +123,7 @@ def main():
     if args.execute:
         if output.exists():
             parser.error(f'Choose a new output directory: {output} already exists')
-        env = dict(os.environ, CUDA_VISIBLE_DEVICES=args.gpu, STO_GPUS=args.gpu)
+        env = dict(os.environ, STO_GPUS=args.gpu, **environment)
         for key in ('WORLD_SIZE', 'RANK', 'LOCAL_RANK', 'MASTER_ADDR', 'MASTER_PORT'):
             env.pop(key, None)
         subprocess.run(cmd, env=env, cwd=ROOT, check=True)

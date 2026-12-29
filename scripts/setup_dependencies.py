@@ -26,6 +26,10 @@ def main():
         actual = subprocess.check_output(['git', '-C', str(dest), 'rev-parse', 'HEAD'], text=True).strip()
         if actual != commit:
             raise RuntimeError(f'{name}: expected {commit}, found {actual}; existing files retained')
+    alphaedit = vendor / 'AlphaEdit'
+    sequential = alphaedit / 'alphaedit_sequential'
+    if not sequential.exists():
+        shutil.copytree(alphaedit / 'AlphaEdit', sequential, ignore=shutil.ignore_patterns('__pycache__'))
     fe = vendor / 'FE'
     wise = fe / 'algs/wise_qwen'
     if not wise.exists():
@@ -34,7 +38,8 @@ def main():
     gptj_util = eamet / 'gptj_only/util'
     if not gptj_util.exists():
         shutil.copytree(eamet / 'util', gptj_util, ignore=shutil.ignore_patterns('__pycache__'))
-    for repo, name in ((fe, 'fe_optional_import.patch'), (fe, 'wise_qwen.patch'),
+    for repo, name in ((alphaedit, 'alphaedit_sequential.patch'),
+                       (fe, 'fe_optional_import.patch'), (fe, 'wise_qwen.patch'),
                        (eamet, 'eamet_gpt2.patch'), (eamet, 'eamet_gptj.patch')):
         apply = ['git', '-C', str(repo), 'apply', '--unidiff-zero']
         patch = ROOT / 'src/patches' / name

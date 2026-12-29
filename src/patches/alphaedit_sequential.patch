@@ -1,0 +1,65 @@
+diff --git a/alphaedit_sequential/AlphaEdit_hparams.py b/alphaedit_sequential/AlphaEdit_hparams.py
+--- a/alphaedit_sequential/AlphaEdit_hparams.py
++++ b/alphaedit_sequential/AlphaEdit_hparams.py
+@@ -38,0 +39,3 @@
++
++    sto_l1_lambda: float = 0.0
++    sto_l1_layer_scales: list = None
+diff --git a/alphaedit_sequential/AlphaEdit_main.py b/alphaedit_sequential/AlphaEdit_main.py
+--- a/alphaedit_sequential/AlphaEdit_main.py
++++ b/alphaedit_sequential/AlphaEdit_main.py
+@@ -0,0 +1 @@
++import copy
+@@ -115,10 +116,33 @@
+-        cur_zs = get_module_input_output_at_words(
+-            model,
+-            tok,
+-            z_layer,
+-            context_templates=[request["prompt"] for request in requests],
+-            words=[request["subject"] for request in requests],
+-            module_template=hparams.layer_module_tmp,
+-            fact_token_strategy=hparams.fact_token,
+-        )[1].T
+-        targets = zs - cur_zs
++        _scales = getattr(hparams, "sto_l1_layer_scales", None)
++        if _scales:
++            _base = float(getattr(hparams, "sto_l1_lambda", 0.0) or 0.0)
++            _hp_layer = copy.copy(hparams)
++            _hp_layer.sto_l1_lambda = _base * float(_scales[i])
++            print(f"  [per-layer L1] layer {layer}: lambda1 = {_base} * {_scales[i]}"
++                  f" = {_hp_layer.sto_l1_lambda}")
++            _zl = [
++                compute_z(model, tok, request, _hp_layer, layer, context_templates)
++                for request in requests
++            ]
++            _z_here = torch.stack(_zl, dim=1)
++            cur_zs = get_module_input_output_at_words(
++                model,
++                tok,
++                layer,
++                context_templates=[request["prompt"] for request in requests],
++                words=[request["subject"] for request in requests],
++                module_template=hparams.layer_module_tmp,
++                fact_token_strategy=hparams.fact_token,
++            )[1].T
++            targets = _z_here - cur_zs
++        else:
++            cur_zs = get_module_input_output_at_words(
++                model,
++                tok,
++                z_layer,
++                context_templates=[request["prompt"] for request in requests],
++                words=[request["subject"] for request in requests],
++                module_template=hparams.layer_module_tmp,
++                fact_token_strategy=hparams.fact_token,
++            )[1].T
++            targets = zs - cur_zs
+diff --git a/alphaedit_sequential/compute_z.py b/alphaedit_sequential/compute_z.py
+--- a/alphaedit_sequential/compute_z.py
++++ b/alphaedit_sequential/compute_z.py
+@@ -169,0 +170,5 @@
++        _sto = float(getattr(hparams, "sto_l1_lambda", 0.0) or 0.0)
++        if _sto > 0.0:
++            _l1 = _sto * delta.abs().sum()
++            loss = loss + _l1.to(nll_loss.device)
++            print(f"  sto_l1 {np.round(_l1.item(), 4)} (lambda1={_sto})")
