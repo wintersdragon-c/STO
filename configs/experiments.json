@@ -31,6 +31,22 @@
       "require_all_layer_updates": true
     },
     {
+      "id": "gpt2-mcf-onelayer",
+      "table": 1,
+      "model": "gpt2",
+      "model_id": "gpt2-xl",
+      "dataset": "mcf",
+      "method": "OneLayer",
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/OneLayer/gpt2_mcf.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
+    },
+    {
       "id": "gpt2-mcf-eamet",
       "table": 1,
       "model": "gpt2",

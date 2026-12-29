@@ -58,8 +58,8 @@ def main():
     one_layer = args.algorithm == 'OneLayer'
     if args.algorithm == 'MEMIT' and args.model == 'gptj':
         parser.error('For GPT-J, choose OneLayer or EAMET.')
-    if one_layer and not (args.model == 'gptj' or (args.model == 'gpt2' and args.dataset == 'zsre')):
-        parser.error('OneLayer supports GPT2-XL on zsRE and GPT-J on both datasets.')
+    if one_layer and args.model not in ('gpt2', 'gptj'):
+        parser.error('OneLayer supports GPT2-XL and GPT-J.')
     path = Path(args.hparams).resolve()
     run_dir = Path(args.output).resolve()
     run_dir.mkdir(parents=True, exist_ok=False)

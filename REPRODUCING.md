@@ -82,7 +82,11 @@ python scripts/run.py --job gpt2-mcf-sto
 python scripts/run.py --job gpt2-mcf-sto --gpu 0 --execute
 ```
 
-OneLayer uses the MEMIT solver on layer 17 for `gpt2-zsre-onelayer` (Table 1) and layer 8 for `gptj-mcf-onelayer` and `gptj-zsre-onelayer` (Table 2). The GPT-J runs reused 1,998 targets per dataset from the corresponding unedited model. The runner computes all targets locally.
+OneLayer uses the MEMIT solver on layer 17 for `gpt2-mcf-onelayer` and `gpt2-zsre-onelayer` (Table 1) and on layer 8 for `gptj-mcf-onelayer` and `gptj-zsre-onelayer` (Table 2).
+
+For GPT2-XL on MCF, we compared μ = 5,000, 7,500, 10,000 and 15,000 on the same 2,000 edits reported in Table 1. We chose μ = 5,000 because it gave the highest mean across the four efficacy and generalization metrics. All four settings shared the same 2,000 target vectors computed with a limit of 35 loss evaluations per target.
+
+The GPT-J runs reused 1,998 targets per dataset from the corresponding unedited model. The runner computes all targets locally.
 
 For Table 2, `gptj-mcf-eamet` and `gptj-zsre-eamet` share the [GPT-J configuration](configs/baselines/EAMET/gptj.json) with up to 24 Adam updates per target. A [GPT-J-only hook](src/patches/eamet_gptj.patch) reads `hidden_states` when Transformers passes it by keyword.
 
