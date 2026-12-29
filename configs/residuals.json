@@ -1,0 +1,42 @@
+{
+  "figures": [3, 4],
+  "model": "EleutherAI/gpt-j-6B",
+  "dataset": "mcf",
+  "dataset_file": "multi_counterfact.json",
+  "dataset_size_limit": 2000,
+  "num_edits": 2000,
+  "hidden_dim": 4096,
+  "layer": 3,
+  "context_templates": [
+    [
+      "{}"
+    ],
+    [
+      "The content published in Cureus is the result of. {}",
+      "Therefore, it is a first object of the invention. {}",
+      "Because I was the first person to be in a. {}",
+      "I'm a bit of a newbie to all. {}",
+      "You are here Culture and the Politics. {}"
+    ]
+  ],
+  "kl_prompt": "{} is a",
+  "ensure_target_leading_space": true,
+  "hparams": {
+    "no_lasso": "configs/residuals/gptj_mcf_no_lasso.json",
+    "sto": "configs/residuals/gptj_mcf_sto.json"
+  },
+  "figure3": {
+    "threshold_log10_range": [-5, -1],
+    "threshold_count": 101,
+    "histogram_log10_range": [-5, 1],
+    "bins": 120,
+    "magnitude_floor": 1e-12
+  },
+  "figure4": {
+    "case_id": 1293,
+    "selection": "manual",
+    "window_size": 100,
+    "band_starts_1based": [1, 1501, 2401],
+    "denominator_floor": 1e-12
+  }
+}

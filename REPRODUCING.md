@@ -22,7 +22,7 @@ Setup checks out the pinned AlphaEdit, EAMET and FE revisions, applies the FE op
 
 ### Sample selection
 
-All methods edit and evaluate the first N records in file order. Jobs use seed 0 except for [sequential AlphaEdit](#sequential-alphaedit-in-table-3). Each size starts from the original model. The ranges below use zero-based positions and exclude the upper bound.
+The jobs in `scripts/run.py` edit and evaluate the first N records in file order. These jobs use seed 0 except for [sequential AlphaEdit](#sequential-alphaedit-in-table-3). Each size starts from the original model. The ranges below use zero-based positions and exclude the upper bound.
 
 All methods use one joint edit batch except WISE-Merge and sequential AlphaEdit. WISE-Merge edits one record at a time, using the last 2,000 records of the same file for unrelated prompts. This applies to [GPT2-XL](#wise-merge-on-gpt2-xl) (Tables 1 and 10), GPT-J (`gptj-mcf-wise`, `gptj-zsre-wise`, Table 2) and Qwen (`qwen-mcf-wise`, `qwen-zsre-wise`, Table 5). These jobs need no Wikipedia statistics or projections.
 
@@ -109,7 +109,19 @@ STO recomputes the target after each layer update. At zero-based position i amon
 
 For Tables 3 and 7, use the matching baseline job or pass `--host-only` to the combination job. Both select the same baseline output directory. Compute each difference from unrounded metrics, multiplying by 100 for all metrics except KL.
 
-For each figure, run the 15 jobs with the corresponding `figure2-` or `figure5-` prefix, then run `python scripts/plot_scaling.py --figure 2` or `python scripts/plot_scaling.py --figure 5`. The original GPT2-XL MEMIT runs at 2K–8K reused per-request targets from the same dataset's 10K run. The public runner computes those targets independently for each job.
+For Figures 2 and 5, run the 15 jobs per figure with the corresponding `figure2-` or `figure5-` prefix, then run `python scripts/plot_scaling.py --figure 2` or `python scripts/plot_scaling.py --figure 5`. The original GPT2-XL MEMIT runs at 2K–8K reused per-request targets from the same dataset's 10K run. The public runner computes those targets independently for each job.
+
+### Figures 3 and 4
+
+Both GPT-J runs used the first 2,000 [MultiCounterFact](https://memit.baulab.info/data/dsets/multi_counterfact.json) records and [fixed context templates](configs/residuals.json). They saved layer 3 residuals before allocation and weight updates. The [STO configuration](configs/residuals/gptj_mcf_sto.json) is identified in the run registry. The [w/o Lasso configuration](configs/residuals/gptj_mcf_no_lasso.json) uniquely matches the archived run name and file sizes. Its original runtime copy was unavailable. It uses the solver's default total loss threshold of 0.05.
+
+Each input directory must contain `params.json` and `rseq_residuals.pt`. The latter stores a `layers` list with `layer`, `case_ids` and `residuals` (2,000 × 4,096 in case order). These files are local inputs from the original MEMIT_RSEQ implementation. The Table 2 runner uses different settings and does not export them. Use Matplotlib 3.10.8 and Times New Roman to match the paper's typography.
+
+```bash
+python scripts/plot_residuals.py --no-lasso outputs/no_lasso --sto outputs/sto
+```
+
+The script writes four PDFs to `outputs/figures/`. Figure 3a counts magnitudes strictly below each threshold. Figure 3b reports the percentage of in-range magnitudes in each log-spaced bin. For Figure 4, we selected MCF case 1293 and ranked dimensions by decreasing absolute residual without Lasso. For each group of 100 dimensions, we divide the sum of absolute STO residuals by the corresponding sum without Lasso. Figure 4b shows the first 26 of 40 complete groups, stopping before the first increase in this ratio after rank 2,401.
 
 ### Sequential AlphaEdit in Table 3
 

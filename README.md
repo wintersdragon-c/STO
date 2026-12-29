@@ -2,10 +2,11 @@
 
 See the [reproduction guide](REPRODUCING.md) for model paths, data selection, cache preparation, hardware and asset sources.
 
-## Tables 1–3 and 5–10, Figures 2 and 5
+## Tables 1–3 and 5–10, Figures 2–5
 
 - [`configs/experiments.json`](configs/experiments.json) lists the MCF and zsRE runs for GPT2-XL (Table 1), GPT-J-6B (Table 2) and Qwen2.5-7B-Instruct (Table 5). Each uses the first 2,000 records of each dataset for editing and evaluation.
 - [`configs/scaling.json`](configs/scaling.json) covers Figure 2 (zsRE, Table 1 settings) and Figure 5 (MCF, STO with early stopping). Table 6 reports the 10,000-edit results from both figures. [`plot_scaling.py`](scripts/plot_scaling.py) reads `outputs/<job-id>/eight-metrics.json` for each run.
+- [Figures 3 and 4](configs/residuals.json) use GPT-J layer 3 residuals on MCF. [`plot_residuals.py`](scripts/plot_residuals.py) reads the [paired local runs](REPRODUCING.md#figures-3-and-4).
 - [`configs/sto/`](configs/sto/) holds the solver settings. [`configs/baselines/`](configs/baselines/) holds the [MEMIT](configs/baselines/MEMIT/), [OneLayer](configs/baselines/OneLayer/), [EAMET](configs/baselines/EAMET/) and [FE](configs/baselines/FE/) hyperparameters.
 - Table 8 lists `layers`, `solver_l1_layer_scales` and base λ₁ (`solver_l1_lambda`) from the STO configurations for Tables 1, 2 and 5. The paper reports λ₁ in units of 10⁻⁴.
 - Table 9 varies only base λ₁. Use `gpt2-mcf-sto` (2e-4) and `qwen-zsre-sto` (1e-4) for the two main results. The five additional jobs start with `table9-`, e.g. `python scripts/run.py --job table9-gpt2-mcf-1.5e-4 --execute`.
