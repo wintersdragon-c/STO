@@ -20,7 +20,7 @@ ROOT = Path(os.environ.get('STO_ROOT', str(Path(__file__).resolve().parents[2]))
 ALPHAEDIT = Path(os.environ.get('STO_ALPHAEDIT_ROOT', str(ROOT / 'vendor/AlphaEdit'))).resolve()
 FE = Path(os.environ.get('STO_FE_ROOT', str(ROOT / 'vendor/FE'))).resolve()
 SOURCE = Path(__file__).resolve().parent
-MODELS = {'gpt2': 'gpt2-xl', 'qwen': 'Qwen/Qwen2.5-7B-Instruct'}
+MODELS = {'gpt2': 'gpt2-xl', 'gptj': 'EleutherAI/gpt-j-6B', 'qwen': 'Qwen/Qwen2.5-7B-Instruct'}
 DATA = {'mcf': 'multi_counterfact_20877', 'zsre': 'zsre_mend_eval_19086'}
 
 
@@ -55,8 +55,10 @@ def main():
     parser.add_argument('--require-all-layer-updates', action='store_true')
     args = parser.parse_args()
     eamet = args.algorithm == 'EAMET'
-    if eamet and args.model != 'gpt2':
-        parser.error('The Table 1 EAMET configuration requires GPT2-XL.')
+    if eamet and args.model == 'qwen':
+        parser.error('EAMET configurations are available for GPT2-XL and GPT-J.')
+    if not eamet and args.model == 'gptj':
+        parser.error('This GPT-J entry point requires EAMET.')
     path = Path(args.hparams).resolve()
     run_dir = Path(args.output).resolve()
     run_dir.mkdir(parents=True, exist_ok=False)
@@ -65,6 +67,8 @@ def main():
     assert (transformers.__version__, __import__('scipy').__version__) == ('4.51.3', '1.13.1')
     assert torch.cuda.device_count() == 1
     if eamet:
+        if args.model == 'gptj':
+            sys.path.insert(0, str(host / 'gptj_only'))
         from eamet import EAMETHyperParams, apply_eamet_to_model
     random.seed(0)
     np.random.seed(0)
@@ -81,12 +85,13 @@ def main():
         hparams = MEMITHyperParams.from_json(path)
     if args.model == 'qwen' or eamet:
         from util.globals import STATS_DIR
-        directory = STATS_DIR / identity.split('/')[-1] / 'wikipedia_stats'
+        stats_name = identity.replace('/', '_') if eamet else identity.split('/')[-1]
+        directory = STATS_DIR / stats_name / 'wikipedia_stats'
         for layer in hparams.layers:
             module = hparams.rewrite_module_tmp.format(layer)
             stats = directory / f'{module}_{hparams.mom2_dtype}_mom2_{hparams.mom2_n_samples}.npz'
             if not stats.is_file():
-                script = 'download_stats.py' if eamet else f'qwen_stats.py {layer}'
+                script = f'download_stats.py {args.model}' if eamet else f'qwen_stats.py {layer}'
                 raise FileNotFoundError(f'Missing {stats}. Run src/baselines/{script} first.')
     from util import nethook
     from fe_metrics import collect_reference, evaluate_edited
@@ -115,8 +120,9 @@ def main():
         'solve': 'EAMET with CPU float64 inverse' if eamet else 'official GPU float64 MEMIT',
     }
     if eamet:
-        assert model.config.model_type == 'gpt2'
-        protocol.update(init_policy='normalized_target', diagnostic_transpose=True)
+        assert model.config.model_type == args.model
+        protocol.update(init_policy='threshold100' if args.model == 'gptj' else 'normalized_target',
+                        diagnostic_transpose=args.model == 'gpt2')
     write_json(run_dir / 'protocol.json', protocol)
     print('MODEL_LOADED', identity, model.dtype, 'N', len(records), flush=True)
     eval_context = torch.no_grad if eamet else nullcontext

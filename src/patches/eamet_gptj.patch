@@ -1,0 +1,11 @@
+diff --git a/gptj_only/util/nethook.py b/gptj_only/util/nethook.py
+--- a/gptj_only/util/nethook.py
++++ b/gptj_only/util/nethook.py
+@@ -71 +71,3 @@
+-        def retain_hook(m, inputs, output):
++        def retain_hook(m, inputs, kwargs, output):
++            if retain_input and not inputs:
++                inputs = (kwargs['hidden_states'],)
+@@ -96 +98 @@
+-        self.registered_hook = module.register_forward_hook(retain_hook)
++        self.registered_hook = module.register_forward_hook(retain_hook, with_kwargs=True)

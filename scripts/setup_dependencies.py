@@ -30,8 +30,12 @@ def main():
     wise = fe / 'algs/wise_qwen'
     if not wise.exists():
         shutil.copytree(fe / 'algs/wise', wise, ignore=shutil.ignore_patterns('__pycache__'))
+    eamet = vendor / 'EAMET'
+    gptj_util = eamet / 'gptj_only/util'
+    if not gptj_util.exists():
+        shutil.copytree(eamet / 'util', gptj_util, ignore=shutil.ignore_patterns('__pycache__'))
     for repo, name in ((fe, 'fe_optional_import.patch'), (fe, 'wise_qwen.patch'),
-                       (vendor / 'EAMET', 'eamet_gpt2.patch')):
+                       (eamet, 'eamet_gpt2.patch'), (eamet, 'eamet_gptj.patch')):
         apply = ['git', '-C', str(repo), 'apply', '--unidiff-zero']
         patch = ROOT / 'src/patches' / name
         check = subprocess.run([*apply, '--reverse', '--check', str(patch)], capture_output=True)

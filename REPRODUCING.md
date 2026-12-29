@@ -37,11 +37,12 @@ N takes the values 2,000, 4,000, 6,000, 8,000 and 10,000. Table 6 uses the 10,00
 
 ## Prepare statistics and projections
 
-For GPT2-XL MEMIT and EAMET, download the [precomputed second moments](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/). For the other paths, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
+Use the precomputed second moments for [GPT2-XL MEMIT and EAMET](https://memit.baulab.info/data/stats/gpt2-xl/wikipedia_stats/) and [GPT-J EAMET](https://memit.baulab.info/data/stats/EleutherAI_gpt-j-6B/wikipedia_stats/). For the other paths, prepare the [English Wikipedia snapshot](https://huggingface.co/datasets/legacy-datasets/wikipedia#licensing-information) once and keep the dataset cache in place. Run only the model blocks you need, on a single visible GPU.
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0
-python src/baselines/download_stats.py
+python src/baselines/download_stats.py gpt2
+python src/baselines/download_stats.py gptj
 python scripts/prepare_wikipedia.py
 ```
 
@@ -69,6 +70,8 @@ Preview a job without `--execute`. Each execution needs a fresh output directory
 python scripts/run.py --job gpt2-mcf-sto
 python scripts/run.py --job gpt2-mcf-sto --gpu 0 --execute
 ```
+
+For Table 5, `gptj-mcf-eamet` and `gptj-zsre-eamet` share the [GPT-J configuration](configs/baselines/EAMET/gptj.json) with up to 24 Adam updates per target. A [GPT-J-only hook](src/patches/eamet_gptj.patch) reads `hidden_states` when Transformers passes it by keyword.
 
 For Table 1, `gpt2-mcf-eamet` and `gpt2-zsre-eamet` use the same [GPT2-XL configuration](configs/baselines/EAMET/gpt2.json). Setup applies the [GPT2-XL patch](src/patches/eamet_gpt2.patch) to initialize every residual along the target direction at the key norm and transpose the Conv1D update for two diagnostic norms. The [EAMET optimization loop](https://github.com/ybdai7/EAMET-massive-editing/blob/849b858083cb2e4542919ddb994a49bbd7ecadba/eamet/compute_z.py#L271-L319) stops below a loss of 0.01 or after 19 Adam updates.
 

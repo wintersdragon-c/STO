@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import subprocess
@@ -31,8 +32,17 @@ def download(item):
 
 
 if __name__ == '__main__':
-    tasks = [('gpt2-xl', 'gpt2-xl', 'transformer.h.{}.mlp.c_proj', layer, 6400) for layer in range(13, 18)]
+    parser = argparse.ArgumentParser()
+    parser.add_argument('model', nargs='?', choices=['gpt2', 'gptj'], default='gpt2')
+    args = parser.parse_args()
+    if args.model == 'gptj':
+        tasks = [('EleutherAI_gpt-j-6B', 'EleutherAI_gpt-j-6B', 'transformer.h.{}.mlp.fc_out', layer, 16384)
+                 for layer in range(3, 9)]
+        manifest = 'official-assets-gptj.json'
+    else:
+        tasks = [('gpt2-xl', 'gpt2-xl', 'transformer.h.{}.mlp.c_proj', layer, 6400) for layer in range(13, 18)]
+        manifest = 'official-assets.json'
     with ThreadPoolExecutor(max_workers=2) as pool:
         evidence = list(pool.map(download, tasks))
-    (Path(os.environ.get('STO_BASELINE_STATS', str(ROOT / 'cache/baselines/stats'))) / 'official-assets.json').write_text(json.dumps(evidence, indent=2))
+    (Path(os.environ.get('STO_BASELINE_STATS', str(ROOT / 'cache/baselines/stats'))) / manifest).write_text(json.dumps(evidence, indent=2))
     print('OFFICIAL_STATS_COMPLETE', flush=True)

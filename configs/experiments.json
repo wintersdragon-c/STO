@@ -337,6 +337,40 @@
       "entrypoint": "src/baselines/wise.py"
     },
     {
+      "id": "gptj-mcf-eamet",
+      "table": 5,
+      "model": "gptj",
+      "model_id": "EleutherAI/gpt-j-6B",
+      "dataset": "mcf",
+      "method": "EAMET",
+      "target_loss_threshold": 0.01,
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/EAMET/gptj.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
+    },
+    {
+      "id": "gptj-zsre-eamet",
+      "table": 5,
+      "model": "gptj",
+      "model_id": "EleutherAI/gpt-j-6B",
+      "dataset": "zsre",
+      "method": "EAMET",
+      "target_loss_threshold": 0.01,
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/EAMET/gptj.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
+    },
+    {
       "id": "gptj-mcf-sto",
       "table": 5,
       "model": "gptj",
@@ -577,7 +611,8 @@
     },
     "gptj": {
       "STO": "20220301.en",
-      "FE": "20220301.en"
+      "FE": "20220301.en",
+      "EAMET": "20200501.en"
     }
   },
   "target_loss_threshold": 0.05
