@@ -128,7 +128,7 @@
     },
     {
       "id": "qwen-mcf-memit",
-      "table": 2,
+      "table": 5,
       "model": "qwen",
       "model_id": "Qwen/Qwen2.5-7B-Instruct",
       "dataset": "mcf",
@@ -143,8 +143,25 @@
       "require_all_layer_updates": false
     },
     {
+      "id": "qwen-mcf-eamet",
+      "table": 5,
+      "model": "qwen",
+      "model_id": "Qwen/Qwen2.5-7B-Instruct",
+      "dataset": "mcf",
+      "method": "EAMET",
+      "target_loss_threshold": 0.01,
+      "dtype": "bfloat16",
+      "seed": 0,
+      "num_candidates": 2000,
+      "edit_count": 2000,
+      "evaluation_count": 2000,
+      "hparams": "configs/baselines/EAMET/qwen.json",
+      "entrypoint": "src/baselines/run.py",
+      "require_all_layer_updates": true
+    },
+    {
       "id": "qwen-mcf-wise",
-      "table": 2,
+      "table": 5,
       "model": "qwen",
       "model_id": "Qwen/Qwen2.5-7B-Instruct",
       "dataset": "mcf",
@@ -161,7 +178,7 @@
     },
     {
       "id": "qwen-zsre-memit",
-      "table": 2,
+      "table": 5,
       "model": "qwen",
       "model_id": "Qwen/Qwen2.5-7B-Instruct",
       "dataset": "zsre",
@@ -177,7 +194,7 @@
     },
     {
       "id": "qwen-zsre-eamet",
-      "table": 2,
+      "table": 5,
       "model": "qwen",
       "model_id": "Qwen/Qwen2.5-7B-Instruct",
       "dataset": "zsre",
@@ -194,7 +211,7 @@
     },
     {
       "id": "qwen-zsre-wise",
-      "table": 2,
+      "table": 5,
       "model": "qwen",
       "model_id": "Qwen/Qwen2.5-7B-Instruct",
       "dataset": "zsre",
@@ -211,7 +228,7 @@
     },
     {
       "id": "qwen-mcf-sto",
-      "table": 2,
+      "table": 5,
       "model": "qwen",
       "model_id": "Qwen/Qwen2.5-7B-Instruct",
       "dataset": "mcf",
@@ -226,7 +243,7 @@
     },
     {
       "id": "qwen-zsre-sto",
-      "table": 2,
+      "table": 5,
       "model": "qwen",
       "model_id": "Qwen/Qwen2.5-7B-Instruct",
       "dataset": "zsre",
@@ -337,7 +354,7 @@
     },
     {
       "id": "gptj-mcf-wise",
-      "table": 5,
+      "table": 2,
       "model": "gptj",
       "model_id": "EleutherAI/gpt-j-6B",
       "dataset": "mcf",
@@ -354,7 +371,7 @@
     },
     {
       "id": "gptj-zsre-wise",
-      "table": 5,
+      "table": 2,
       "model": "gptj",
       "model_id": "EleutherAI/gpt-j-6B",
       "dataset": "zsre",
@@ -371,7 +388,7 @@
     },
     {
       "id": "gptj-mcf-onelayer",
-      "table": 5,
+      "table": 2,
       "model": "gptj",
       "model_id": "EleutherAI/gpt-j-6B",
       "dataset": "mcf",
@@ -387,7 +404,7 @@
     },
     {
       "id": "gptj-zsre-onelayer",
-      "table": 5,
+      "table": 2,
       "model": "gptj",
       "model_id": "EleutherAI/gpt-j-6B",
       "dataset": "zsre",
@@ -403,7 +420,7 @@
     },
     {
       "id": "gptj-mcf-eamet",
-      "table": 5,
+      "table": 2,
       "model": "gptj",
       "model_id": "EleutherAI/gpt-j-6B",
       "dataset": "mcf",
@@ -420,7 +437,7 @@
     },
     {
       "id": "gptj-zsre-eamet",
-      "table": 5,
+      "table": 2,
       "model": "gptj",
       "model_id": "EleutherAI/gpt-j-6B",
       "dataset": "zsre",
@@ -437,7 +454,7 @@
     },
     {
       "id": "gptj-mcf-sto",
-      "table": 5,
+      "table": 2,
       "model": "gptj",
       "model_id": "EleutherAI/gpt-j-6B",
       "dataset": "mcf",
@@ -452,7 +469,7 @@
     },
     {
       "id": "gptj-zsre-sto",
-      "table": 5,
+      "table": 2,
       "model": "gptj",
       "model_id": "EleutherAI/gpt-j-6B",
       "dataset": "zsre",

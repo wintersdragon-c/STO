@@ -24,7 +24,7 @@ Setup checks out the pinned AlphaEdit, EAMET and FE revisions, applies the FE op
 
 All methods edit and evaluate the first N records in file order with seed 0. Each size starts from the original model. The ranges below use zero-based positions and exclude the upper bound.
 
-All methods use one joint edit batch except WISE-Merge. The Table 2 jobs (`qwen-mcf-wise`, `qwen-zsre-wise`) and Table 5 jobs (`gptj-mcf-wise`, `gptj-zsre-wise`) edit one record at a time, using the last 2,000 records of the same file for unrelated prompts. These jobs need no Wikipedia statistics or projections.
+All methods use one joint edit batch except WISE-Merge. The Table 2 jobs (`gptj-mcf-wise`, `gptj-zsre-wise`) and Table 5 jobs (`qwen-mcf-wise`, `qwen-zsre-wise`) edit one record at a time, using the last 2,000 records of the same file for unrelated prompts. These jobs need no Wikipedia statistics or projections.
 
 Both [Qwen jobs](configs/baselines/FE/qwen_wise.json) reuse the frozen output of layer 22 within each edit and compute the training loss in WISE. MCF uses plain prompts and masks labels up to the target suffix. zsRE retains FE’s chat template and label mask. Both use the same FE evaluation as the other methods.
 
@@ -56,13 +56,14 @@ for layer in 4 5 6 7 8; do
 done
 ```
 
-For Table 2, `qwen-zsre-eamet` uses a separate [EAMET collector](https://github.com/ybdai7/EAMET-massive-editing/blob/849b858083cb2e4542919ddb994a49bbd7ecadba/rome/layer_stats.py) with BF16 model weights and FP32 second moments. It samples 100,000 articles from Wikipedia 20200501.en with seed 1 and a 200-token limit for layers 3 and 4.
+For Table 5, `qwen-mcf-eamet` and `qwen-zsre-eamet` share the [Qwen configuration](configs/baselines/EAMET/qwen.json) and the same second moments. Run the [EAMET collector](https://github.com/ybdai7/EAMET-massive-editing/blob/849b858083cb2e4542919ddb994a49bbd7ecadba/rome/layer_stats.py) once with BF16 model weights and FP32 second moments. It samples 100,000 articles from Wikipedia 20200501.en with seed 1 and a 200-token limit for layers 3 and 4.
 
 ```bash
 mkdir -p data/wikipedia-20200501.en
 curl -fL -C - -o data/wikipedia-20200501.en/wikipedia-train.arrow \
     https://huggingface.co/datasets/SamuelYang/wikipedia_20200501.en/resolve/f8ad15cc0cd358256733bf541c06f7571c894a20/wikipedia-train.arrow
 CUDA_VISIBLE_DEVICES=0 python src/baselines/qwen_eamet_stats.py
+python scripts/run.py --job qwen-mcf-eamet --gpu 0 --execute
 python scripts/run.py --job qwen-zsre-eamet --gpu 0 --execute
 ```
 
@@ -81,9 +82,9 @@ python scripts/run.py --job gpt2-mcf-sto
 python scripts/run.py --job gpt2-mcf-sto --gpu 0 --execute
 ```
 
-OneLayer uses the MEMIT solver on layer 17 for `gpt2-zsre-onelayer` (Table 1) and layer 8 for `gptj-mcf-onelayer` and `gptj-zsre-onelayer` (Table 5). The GPT-J runs reused 1,998 targets per dataset from the corresponding unedited model. The runner computes all targets locally.
+OneLayer uses the MEMIT solver on layer 17 for `gpt2-zsre-onelayer` (Table 1) and layer 8 for `gptj-mcf-onelayer` and `gptj-zsre-onelayer` (Table 2). The GPT-J runs reused 1,998 targets per dataset from the corresponding unedited model. The runner computes all targets locally.
 
-For Table 5, `gptj-mcf-eamet` and `gptj-zsre-eamet` share the [GPT-J configuration](configs/baselines/EAMET/gptj.json) with up to 24 Adam updates per target. A [GPT-J-only hook](src/patches/eamet_gptj.patch) reads `hidden_states` when Transformers passes it by keyword.
+For Table 2, `gptj-mcf-eamet` and `gptj-zsre-eamet` share the [GPT-J configuration](configs/baselines/EAMET/gptj.json) with up to 24 Adam updates per target. A [GPT-J-only hook](src/patches/eamet_gptj.patch) reads `hidden_states` when Transformers passes it by keyword.
 
 For Table 1, `gpt2-mcf-eamet` and `gpt2-zsre-eamet` use the same [GPT2-XL configuration](configs/baselines/EAMET/gpt2.json). Setup applies the [GPT2-XL patch](src/patches/eamet_gpt2.patch) to initialize every residual along the target direction at the key norm and transpose the Conv1D update for two diagnostic norms. The [EAMET optimization loop](https://github.com/ybdai7/EAMET-massive-editing/blob/849b858083cb2e4542919ddb994a49bbd7ecadba/eamet/compute_z.py#L271-L319) stops below a loss of 0.01 or after 19 Adam updates.
 
